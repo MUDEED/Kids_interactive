@@ -127,6 +127,17 @@
   ];
 
   let color = COLORS[0].hex;
+
+  // Mouse / pen cursor: a paint drop in the chosen color
+  function setFillCursor(hex) {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44">' +
+      '<path d="M18 3 C18 3 5 19 5 28 a13 13 0 0 0 26 0 C31 19 18 3 18 3Z" fill="' + hex +
+      '" stroke="#2d2a32" stroke-width="3.5" stroke-linejoin="round"/>' +
+      '<path d="M11 27 a7 7 0 0 0 5 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/></svg>';
+    document.documentElement.style.setProperty('--cur-fill',
+      `url("data:image/svg+xml,${encodeURIComponent(svg)}") 18 3, var(--cur-tap)`);
+  }
+  setFillCursor(color);
   let history = [];
   const wrap = document.getElementById('picWrap');
   const picker = document.getElementById('picker');
@@ -162,6 +173,7 @@
     b.setAttribute('aria-label', c.name);
     b.onclick = () => {
       color = c.hex;
+      setFillCursor(c.hex);
       row.querySelectorAll('.swatch').forEach((s) => s.classList.remove('sel'));
       b.classList.add('sel');
       Kid.say(c.name);

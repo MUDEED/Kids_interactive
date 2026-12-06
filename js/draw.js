@@ -51,8 +51,42 @@
 
   function pos(e) {
     const r = canvas.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+    const p = { x: e.clientX - r.left, y: e.clientY - r.top };
+    if (e.pointerType === 'pen' && e.pressure > 0) p.pen = e.pressure;
+    return p;
   }
+
+  /* ---------- Brush preview that follows the mouse / pen ---------- */
+  const bcur = document.getElementById('bcur');
+  const stampSize = () => state.size * 2.6 + 20;
+  function styleCursor() {
+    bcur.className = 'brush-cursor' + (state.tool === 'stamp' ? ' stamp' : state.tool === 'eraser' ? ' eraser' : '');
+    let d;
+    if (state.tool === 'stamp') {
+      d = stampSize();
+      bcur.textContent = state.stamp;
+      bcur.style.fontSize = d * 0.9 + 'px';
+      bcur.style.background = 'none';
+    } else {
+      d = Math.max(state.tool === 'eraser' ? state.size * 1.6 : state.size, 10);
+      bcur.textContent = '';
+      bcur.style.background = state.rainbow
+        ? 'conic-gradient(red, orange, yellow, lime, cyan, blue, violet, red)'
+        : state.color;
+    }
+    bcur.style.width = bcur.style.height = d + 6 + 'px';
+  }
+  function moveCursor(e) {
+    if (e.pointerType === 'touch') { bcur.style.display = 'none'; return; }
+    const r = canvas.getBoundingClientRect();
+    bcur.style.display = 'grid';
+    bcur.style.transform = `translate(${e.clientX - r.left}px, ${e.clientY - r.top}px) translate(-50%, -50%)`;
+  }
+  canvas.addEventListener('pointermove', moveCursor);
+  canvas.addEventListener('pointerdown', moveCursor);
+  canvas.addEventListener('pointerleave', () => { bcur.style.display = 'none'; });
+  document.querySelector('.tray').addEventListener('click', () => setTimeout(styleCursor));
+  styleCursor();
 
   function strokeColor() {
     if (state.tool === 'eraser') return '#ffffff';
@@ -65,7 +99,8 @@
 
   function line(a, b) {
     ctx.strokeStyle = strokeColor();
-    ctx.lineWidth = state.tool === 'eraser' ? state.size * 1.6 : state.size;
+    const w = state.tool === 'eraser' ? state.size * 1.6 : state.size;
+    ctx.lineWidth = b.pen ? w * (0.4 + b.pen * 1.2) : w; // tablet pen: press harder = thicker
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
@@ -75,7 +110,7 @@
   }
 
   function stamp(p) {
-    const size = state.size * 2.6 + 20;
+    const size = stampSize();
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate((Math.random() - 0.5) * 0.5);

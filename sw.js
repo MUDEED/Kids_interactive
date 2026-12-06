@@ -1,10 +1,10 @@
 /* Offline support: try the network first, fall back to the saved copy. */
-const CACHE = 'kids-play-v1';
+const CACHE = 'kids-play-v2';
 const FILES = [
   './', 'index.html', 'draw.html', 'color.html', 'quiz.html', 'tower.html', 'memory.html',
   'balloons.html', 'music.html', 'shapes.html', 'css/style.css', 'js/common.js', 'js/draw.js',
   'js/color.js', 'js/quiz.js', 'js/tower.js', 'js/memory.js', 'js/balloons.js', 'js/music.js',
-  'js/shapes.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
+  'js/shapes.js', 'blocks.html', 'js/blocks.js', 'js/vendor/matter.min.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'icons/icon-180.png',
 ];
 
