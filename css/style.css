@@ -780,7 +780,7 @@ body.smash { background: #e4e0ff; }
 @media (max-width: 560px) {
   .block-tray, .tool-tray { flex-wrap: wrap; row-gap: 10px; }
   .block-btn { flex: 0 0 calc(25% - 9px); max-width: 84px; }
-  .tool-btn { flex: 0 0 calc(33.3% - 10px); max-width: 110px; aspect-ratio: 1.5; }
+  .tool-btn { flex: 0 0 calc(25% - 8px); max-width: 100px; aspect-ratio: 1.2; }
   .seg .round-btn { width: 48px; height: 48px; font-size: 22px; }
   .seg { gap: 6px; }
 }

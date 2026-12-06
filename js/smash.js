@@ -16,6 +16,7 @@
     { id: 'chomp', e: '🦖', name: 'Chomp' },
     { id: 'sticker', e: '⭐', name: 'Stickers' },
     { id: 'boom', e: '💥', name: 'Boom' },
+    { id: 'wash', e: '💦', name: 'Wash' },
   ];
   const BRIGHT = ['#ff3b3b', '#ff8c1a', '#ffd60a', '#2ecc40', '#1e7bff', '#9b59f6', '#ff6fb5', '#00c2c7'];
   const STICKERS = ['🦄', '🌈', '⭐', '🐶', '🍩', '🦖', '🐱', '🚀', '🍕', '🐸', '🌸', '🎈'];
@@ -24,6 +25,7 @@
   const MONO = '"Courier New", Courier, monospace';
 
   let W = 0, H = 0, dpr = 1, u = 40, drawn = false;
+  const clean = document.createElement('canvas'); // spotless copy of the desktop, for washing
   let tool = 'hammer';
   let cursor = null;
   const downs = new Map();
@@ -49,8 +51,20 @@
     [desk, fx].forEach((c) => { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); });
     dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (old) dctx.drawImage(old, 0, 0, W, H);
-    else { drawDesktop(); drawn = true; }
+    if (old) {
+      dctx.drawImage(old, 0, 0, W, H);
+      const oc = document.createElement('canvas');
+      oc.width = clean.width; oc.height = clean.height;
+      oc.getContext('2d').drawImage(clean, 0, 0);
+      clean.width = desk.width; clean.height = desk.height;
+      clean.getContext('2d').drawImage(oc, 0, 0, clean.width, clean.height);
+    } else { newDesktop(); drawn = true; }
+  }
+  function newDesktop() {
+    drawDesktop();
+    clean.width = desk.width;
+    clean.height = desk.height;
+    clean.getContext('2d').drawImage(desk, 0, 0);
   }
   new ResizeObserver(resize).observe(wrap);
 
@@ -340,6 +354,45 @@
     crack(x, y, 0.8);
   }
 
+  // Wash: scrub with water to bring back the clean desktop
+  function washSpot(x, y, r) {
+    const g = dctx;
+    [[1.25, 0.35], [1, 1]].forEach(([k, a]) => {
+      g.save();
+      g.globalAlpha = a;
+      g.beginPath();
+      g.arc(x, y, r * k, 0, Math.PI * 2);
+      g.clip();
+      g.drawImage(clean, 0, 0, W, H);
+      g.restore();
+    });
+  }
+  let lastSplash = 0;
+  function wash(a, b, first) {
+    const r = Kid.clamp(Math.min(W, H) * 0.07, 28, 60);
+    const dist = Math.hypot(b.x - a.x, b.y - a.y);
+    const steps = Math.max(1, Math.ceil(dist / (r * 0.35)));
+    for (let i = 1; i <= steps; i++) washSpot(a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps, r);
+    // water drops, bubbles and a ripple
+    burst(b.x, b.y, first ? 14 : 3, 'drop', ['#7fd3ff', '#bfe9ff', '#4aa8ff', '#ffffff'], first ? 320 : 180);
+    if (first || Math.random() < 0.35) bubbles(b.x, b.y, first ? 5 : 1);
+    if (first || Math.random() < 0.2) swings.push({ kind: 'ripple', x: b.x, y: b.y, t: 0, r });
+    const now = performance.now();
+    if (first || now - lastSplash > 140) {
+      lastSplash = now;
+      Kid.noise(first ? 0.25 : 0.12, first ? 0.45 : 0.18, 900);
+      Kid.tone(rnd(500, 900), 0.08, 'sine', 0.08, 0.02, rnd(1000, 1500));
+    }
+  }
+  function bubbles(x, y, n) {
+    for (let i = 0; i < n; i++) {
+      parts.push({
+        x: x + rnd(-20, 20), y: y + rnd(-10, 10), vx: rnd(-30, 30), vy: rnd(-90, -40),
+        life: rnd(0.8, 1.6), kind: 'bubble', color: '#ffffff', size: rnd(5, 13), rot: 0, vr: 0,
+      });
+    }
+  }
+
   /* ---------- Effects layer ---------- */
   function burst(x, y, n, kind, colors, speed = 300) {
     for (let i = 0; i < n; i++) {
@@ -366,7 +419,8 @@
       const p = parts[i];
       p.life -= dt;
       if (p.life <= 0) { parts.splice(i, 1); continue; }
-      p.vy += 900 * dt;
+      if (p.kind === 'bubble') p.vx += Math.sin(p.life * 8) * 40 * dt;
+      else p.vy += 900 * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.rot += p.vr * dt;
@@ -375,7 +429,14 @@
       g.save();
       g.translate(p.x, p.y);
       g.rotate(p.rot);
-      if (p.kind === 'drop' || p.kind === 'crumb') { g.beginPath(); g.arc(0, 0, p.size, 0, Math.PI * 2); g.fill(); }
+      if (p.kind === 'bubble') {
+        g.strokeStyle = 'rgba(255,255,255,.9)';
+        g.fillStyle = 'rgba(190,230,255,.35)';
+        g.lineWidth = 2;
+        g.beginPath(); g.arc(0, 0, p.size, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.fillStyle = '#fff';
+        g.beginPath(); g.arc(-p.size * 0.35, -p.size * 0.35, p.size * 0.22, 0, Math.PI * 2); g.fill();
+      } else if (p.kind === 'drop' || p.kind === 'crumb') { g.beginPath(); g.arc(0, 0, p.size, 0, Math.PI * 2); g.fill(); }
       else g.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.66);
       g.restore();
     }
@@ -392,6 +453,12 @@
       if (s.kind === 'hammer') { g.rotate(-0.9 + Math.sin(k * Math.PI) * 0.9); emoji(g, '🔨', u * 0.5, -u * 0.5, u * 1.5); }
       if (s.kind === 'chomp') { g.scale(1 + Math.sin(k * Math.PI) * 0.3, 1 + Math.sin(k * Math.PI) * 0.3); emoji(g, '🦖', u * 0.5, -u * 0.6, u * 1.5); }
       if (s.kind === 'boom') { g.globalAlpha = 1 - k; emoji(g, '💥', 0, 0, u * (2 + k * 3)); }
+      if (s.kind === 'ripple') {
+        g.globalAlpha = 1 - k;
+        g.strokeStyle = '#bfe9ff';
+        g.lineWidth = 4;
+        g.beginPath(); g.ellipse(0, 0, s.r * (0.8 + k * 1.4), s.r * (0.5 + k * 0.9), 0, 0, Math.PI * 2); g.stroke();
+      }
       g.restore();
     }
 
@@ -401,7 +468,7 @@
       g.save();
       g.translate(cursor.x, cursor.y);
       g.rotate(tool === 'hammer' ? -0.5 : 0);
-      emoji(g, tool === 'crayon' ? '🖍️' : t.e, u * 0.45, -u * 0.45, u * 1.1);
+      emoji(g, tool === 'wash' ? '🧽' : t.e, u * 0.45, -u * 0.45, u * 1.1);
       g.restore();
       g.fillStyle = '#fff';
       g.strokeStyle = '#2d2a32';
@@ -447,6 +514,9 @@
         sticker(p.x, p.y);
         Kid.sfx.pop();
         break;
+      case 'wash':
+        if (first) wash(p, p, true);
+        break;
       case 'boom':
         if (!first) return;
         scorch(p.x, p.y);
@@ -480,6 +550,11 @@
     const d = downs.get(e.pointerId);
     if (!d) return;
     const dist = Math.hypot(p.x - d.last.x, p.y - d.last.y);
+    if (tool === 'wash') {
+      wash(d.last, p, false);
+      d.last = p;
+      return;
+    }
     if (tool === 'crayon') {
       crayon(d.last, p);
       const now = performance.now();
@@ -512,7 +587,7 @@
 
   document.getElementById('fix').onclick = () => {
     parts.length = 0;
-    drawDesktop();
+    newDesktop();
     Kid.sfx.whoosh();
     Kid.say('All fixed! Like new!');
     if (wrap.animate) wrap.animate([{ filter: 'brightness(2)' }, { filter: 'none' }], { duration: 400 });

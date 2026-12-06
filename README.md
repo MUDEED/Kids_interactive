@@ -10,7 +10,7 @@ No reading needed: big buttons, pictures, sounds, and a friendly voice that talk
 | 🧠 **Quiz** | 6 topics: Colors, Shapes, Counting (1–6), Animals & sounds, ABC letters, Big & Small. 5 stars per round |
 | 🧱 **Tower** | Tap to drop smiley blocks from a crane. Counts out loud. Sky turns to space as the tower grows. 💥 knock it down! |
 | 🏰 **Build** | Snap-together toy blocks: plain, window, door and smiley cubes plus roofs, palace domes, castle tops and flags. Drag pieces up from the tray (tapping the tray never drops a piece onto your building). Blocks snap to a grid and connect sideways. Tap a block to pick it, then ↻ to turn it (or 🔄, mouse wheel / R while dragging); tap it again to change its face. ✨ shows an example house, palace or castle |
-| 💥 **Smash** | A pretend old-school computer desktop (notes, calculator, paint app, pop-up message, taskbar) to wreck with silly tools: 🔨 hammer cracks, 🎨 paint splats, 🖍️ crayon, 🦖 chomp bites, ⭐ stickers, 💥 boom. 🧹 fixes it like new |
+| 💥 **Smash** | A pretend old-school computer desktop (notes, calculator, paint app, pop-up message, taskbar) to wreck with silly tools: 🔨 hammer cracks, 🎨 paint splats, 🖍️ crayon, 🦖 chomp bites, ⭐ stickers, 💥 boom, and 💦 wash to scrub the mess away with water. 🧹 fixes it like new |
 | 🃏 **Memory** | Flip cards to find pairs. Easy (6), Medium (8), Hard (12 cards) |
 | 🎈 **Balloons** | Pop floating balloons. Learn colors, numbers, or letters (voice says each one) |
 | 🎹 **Music** | 8 rainbow animal keys, 3 instruments, and "follow the star" songs (Twinkle Twinkle, Mary Had a Little Lamb, Row Your Boat) |
