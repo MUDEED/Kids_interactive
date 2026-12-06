@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Coloring · Kids Play Land</title>
+  <meta name="theme-color" content="#ffd60a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="app color">
+  <header class="topbar">
+    <a class="round-btn" href="index.html" aria-label="Home">🏠</a>
+    <h1>🎨 Coloring</h1>
+    <div class="spacer"></div>
+    <button class="round-btn" id="undo" aria-label="Undo">↩️</button>
+    <button class="round-btn" id="reset" aria-label="Start over">🔄</button>
+    <button class="round-btn" id="pics" aria-label="Pick a picture">🖼️</button>
+    <button class="round-btn" data-mute aria-label="Sound">🔊</button>
+  </header>
+
+  <div class="pic-wrap" id="picWrap"></div>
+  <div class="tray"><div class="tray-row" id="colors"></div></div>
+  <div class="overlay hidden" id="picker"><div class="card"><h2>Pick a picture!</h2><div class="pic-grid" id="picGrid"></div></div></div>
+
+  <script src="js/common.js"></script>
+  <script src="js/color.js"></script>
+</body>
+</html>

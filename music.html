@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Music · Kids Play Land</title>
+  <meta name="theme-color" content="#ffd60a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="app music">
+  <header class="topbar">
+    <a class="round-btn" href="index.html" aria-label="Home">🏠</a>
+    <h1>🎹 Music</h1>
+    <div class="spacer"></div>
+    <div class="seg">
+      <button class="round-btn on" data-inst="piano" aria-label="Piano">🎹</button>
+      <button class="round-btn" data-inst="bell" aria-label="Bells">🔔</button>
+      <button class="round-btn" data-inst="robot" aria-label="Robot">🤖</button>
+    </div>
+    <button class="round-btn" data-mute aria-label="Sound">🔊</button>
+  </header>
+
+  <div class="song-bar" id="songs"></div>
+  <div class="keys" id="keys"></div>
+
+  <script src="js/common.js"></script>
+  <script src="js/music.js"></script>
+</body>
+</html>

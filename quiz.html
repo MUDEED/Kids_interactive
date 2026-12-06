@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Quiz · Kids Play Land</title>
+  <meta name="theme-color" content="#ffd60a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="app quiz">
+  <header class="topbar">
+    <a class="round-btn" href="index.html" aria-label="Home">🏠</a>
+    <h1>🧠 Quiz</h1>
+    <div class="spacer"></div>
+    <button class="round-btn hidden" id="topicsBtn" aria-label="Topics">📚</button>
+    <button class="round-btn" data-mute aria-label="Sound">🔊</button>
+  </header>
+
+  <main class="quiz-main" id="topics">
+    <div class="topic-grid" id="topicGrid"></div>
+  </main>
+  <main class="quiz-main hidden" id="play">
+    <div class="stars" id="stars"></div>
+    <div class="question"><span id="qText"></span><button class="round-btn" id="repeat" aria-label="Say again">🗣️</button></div>
+    <div class="q-visual" id="qVisual"></div>
+    <div class="answers" id="answers"></div>
+  </main>
+  <div class="overlay hidden" id="done"><div class="card">
+    <div class="big-emoji">🏆</div><h2>Great job!</h2><div class="stars">⭐⭐⭐⭐⭐</div><br>
+    <div class="row"><button class="big-btn" id="again">🔁 Again</button><button class="big-btn" id="other" style="background:#7fd3ff">📚 More</button></div>
+  </div></div>
+
+  <script src="js/common.js"></script>
+  <script src="js/quiz.js"></script>
+</body>
+</html>

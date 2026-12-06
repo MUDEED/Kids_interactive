@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Memory · Kids Play Land</title>
+  <meta name="theme-color" content="#ffd60a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="app memory">
+  <header class="topbar">
+    <a class="round-btn" href="index.html" aria-label="Home">🏠</a>
+    <h1>🃏 Memory</h1>
+    <div class="spacer"></div>
+    <button class="round-btn hidden" id="levelsBtn" aria-label="Levels">🔢</button>
+    <button class="round-btn" data-mute aria-label="Sound">🔊</button>
+  </header>
+
+  <main class="mem-main" id="main"></main>
+  <div class="overlay hidden" id="done"><div class="card">
+    <div class="big-emoji">🎉</div><h2>You found them all!</h2>
+    <div class="row"><button class="big-btn" id="again">🔁 Again</button><button class="big-btn" id="levels" style="background:#c9a7ff">🔢 Levels</button></div>
+  </div></div>
+
+  <script src="js/common.js"></script>
+  <script src="js/memory.js"></script>
+</body>
+</html>

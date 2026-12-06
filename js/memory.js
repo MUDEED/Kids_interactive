@@ -1,0 +1,119 @@
+(function () {
+  'use strict';
+
+  const CARDS = [
+    ['🐶', 'dog'], ['🐱', 'cat'], ['🦁', 'lion'], ['🐼', 'panda'], ['🐸', 'frog'], ['🐵', 'monkey'],
+    ['🦄', 'unicorn'], ['🦊', 'fox'], ['🐰', 'bunny'], ['🐻', 'bear'], ['🐷', 'pig'], ['🐥', 'chick'],
+    ['🐙', 'octopus'], ['🦉', 'owl'], ['🐢', 'turtle'], ['🦋', 'butterfly'], ['🍎', 'apple'], ['🚗', 'car'],
+  ];
+  const LEVELS = [
+    { pairs: 3, cols: 3, rows: 2, emoji: '🐣', label: 'Easy', bg: '#2ecc40' },
+    { pairs: 4, cols: 4, rows: 2, emoji: '🐥', label: 'Medium', bg: '#ff9f1c' },
+    { pairs: 6, cols: 4, rows: 3, emoji: '🦁', label: 'Hard', bg: '#f15bb5' },
+  ];
+
+  const main = document.getElementById('main');
+  const done = document.getElementById('done');
+  const levelsBtn = document.getElementById('levelsBtn');
+  let level = null, open = [], matched = 0, busy = false, grid = null;
+
+  function showLevels() {
+    done.classList.add('hidden');
+    levelsBtn.classList.add('hidden');
+    grid = null;
+    main.innerHTML = '<div class="level-pick"></div>';
+    LEVELS.forEach((l) => {
+      const b = document.createElement('button');
+      b.className = 'level-btn';
+      b.style.background = l.bg;
+      b.innerHTML = `<span class="emoji">${l.emoji}</span>${l.label}<span style="font-size:.7em">${l.pairs * 2} cards</span>`;
+      b.onclick = () => { Kid.sfx.pop(); start(l); };
+      main.firstChild.appendChild(b);
+    });
+  }
+
+  function layout() {
+    if (!grid || !level) return;
+    // Portrait screens: swap columns and rows so cards stay big
+    const portrait = main.clientHeight > main.clientWidth * 1.15;
+    const cols = portrait ? level.rows : level.cols;
+    const rows = portrait ? level.cols : level.rows;
+    const gap = 12;
+    const cs = Math.floor(Math.min(
+      (main.clientWidth - 24 - gap * (cols - 1)) / cols,
+      (main.clientHeight - 24 - gap * (rows - 1)) / rows,
+      190));
+    grid.style.gridTemplateColumns = `repeat(${cols}, ${cs}px)`;
+    grid.style.setProperty('--cs', cs + 'px');
+    grid.style.setProperty('--gap', gap + 'px');
+  }
+  new ResizeObserver(layout).observe(main);
+
+  function start(l) {
+    level = l;
+    open = [];
+    matched = 0;
+    busy = false;
+    done.classList.add('hidden');
+    levelsBtn.classList.remove('hidden');
+    const chosen = Kid.sample(CARDS, l.pairs);
+    const deck = Kid.shuffle([...chosen, ...chosen]);
+    main.innerHTML = '';
+    grid = document.createElement('div');
+    grid.className = 'mem-grid';
+    deck.forEach(([e, name]) => {
+      const c = document.createElement('button');
+      c.className = 'mcard';
+      c.dataset.name = name;
+      c.setAttribute('aria-label', 'card');
+      c.innerHTML = `<div class="inner"><div class="face back">?</div><div class="face front">${e}</div></div>`;
+      c.onclick = () => flip(c);
+      grid.appendChild(c);
+    });
+    main.appendChild(grid);
+    layout();
+    Kid.say('Find the pairs!');
+  }
+
+  function flip(c) {
+    if (busy || c.classList.contains('up') || c.classList.contains('done')) return;
+    c.classList.add('up');
+    Kid.sfx.flip();
+    open.push(c);
+    if (open.length < 2) return;
+
+    const [a, b] = open;
+    open = [];
+    if (a.dataset.name === b.dataset.name) {
+      busy = true;
+      setTimeout(() => {
+        a.classList.add('done');
+        b.classList.add('done');
+        Kid.sfx.good();
+        Kid.say(a.dataset.name + '!');
+        matched++;
+        busy = false;
+        if (matched === level.pairs) setTimeout(win, 900);
+      }, 400);
+    } else {
+      busy = true;
+      setTimeout(() => {
+        a.classList.remove('up');
+        b.classList.remove('up');
+        busy = false;
+      }, 1100);
+    }
+  }
+
+  function win() {
+    done.classList.remove('hidden');
+    Kid.sfx.win();
+    Kid.confetti(120);
+    Kid.say('You found them all! Great memory!');
+  }
+
+  document.getElementById('again').onclick = () => start(level);
+  document.getElementById('levels').onclick = showLevels;
+  levelsBtn.onclick = showLevels;
+  showLevels();
+})();

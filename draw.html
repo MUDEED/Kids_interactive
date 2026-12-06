@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Draw · Kids Play Land</title>
+  <meta name="theme-color" content="#ffd60a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="app draw">
+  <header class="topbar">
+    <a class="round-btn" href="index.html" aria-label="Home">🏠</a>
+    <h1>🖍️ Draw</h1>
+    <div class="spacer"></div>
+    <button class="round-btn" id="undo" aria-label="Undo">↩️</button>
+    <button class="round-btn" id="clear" aria-label="Clear">🗑️</button>
+    <button class="round-btn" id="save" aria-label="Save picture">📷</button>
+    <button class="round-btn" data-mute aria-label="Sound">🔊</button>
+  </header>
+
+  <div class="board-wrap"><canvas id="board"></canvas></div>
+
+  <div class="tray">
+    <div class="tray-row" id="colors"></div>
+    <div class="tray-row" id="tools"></div>
+  </div>
+
+  <script src="js/common.js"></script>
+  <script src="js/draw.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Balloons · Kids Play Land</title>
+  <meta name="theme-color" content="#ffd60a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="app balloon">
+  <header class="topbar">
+    <a class="round-btn" href="index.html" aria-label="Home">🏠</a>
+    <h1>🎈 Pop!</h1>
+    <div class="spacer"></div>
+    <div class="seg">
+      <button class="round-btn on" data-mode="colors" aria-label="Colors">🎨</button>
+      <button class="round-btn" data-mode="numbers" aria-label="Numbers">🔢</button>
+      <button class="round-btn" data-mode="letters" aria-label="Letters">🔤</button>
+    </div>
+    <span class="badge" id="score">🎈 0</span>
+    <button class="round-btn" data-mute aria-label="Sound">🔊</button>
+  </header>
+
+  <div class="sky" id="sky"></div>
+
+  <script src="js/common.js"></script>
+  <script src="js/balloons.js"></script>
+</body>
+</html>

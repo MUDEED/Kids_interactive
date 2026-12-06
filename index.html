@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Kids Play Land</title>
+  <meta name="theme-color" content="#ffd60a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="home">
+  <div class="home-wrap">
+    <div class="home-head">
+      <div style="width:58px"></div>
+      <h1 class="home-title">
+        <span style="color:#ff3b3b">P</span><span style="color:#ff8c1a">l</span><span style="color:#e0b400">a</span><span style="color:#2ecc40">y</span>
+        <span style="color:#1e7bff">🎈</span><span style="color:#9b59f6">!</span>
+      </h1>
+      <button class="round-btn" data-mute aria-label="Sound">🔊</button>
+    </div>
+
+    <nav class="menu">
+      <a class="tile t-draw" href="draw.html" data-say="Drawing"><span class="emoji">🖍️</span>Draw</a>
+      <a class="tile t-color" href="color.html" data-say="Coloring"><span class="emoji">🎨</span>Coloring</a>
+      <a class="tile t-quiz" href="quiz.html" data-say="Quiz"><span class="emoji">🧠</span>Quiz</a>
+      <a class="tile t-tower" href="tower.html" data-say="Tower"><span class="emoji">🧱</span>Tower</a>
+      <a class="tile t-memory" href="memory.html" data-say="Memory"><span class="emoji">🃏</span>Memory</a>
+      <a class="tile t-balloon" href="balloons.html" data-say="Balloons"><span class="emoji">🎈</span>Balloons</a>
+      <a class="tile t-music" href="music.html" data-say="Music"><span class="emoji">🎹</span>Music</a>
+      <a class="tile t-shapes" href="shapes.html" data-say="Shapes"><span class="emoji">🔷</span>Shapes</a>
+    </nav>
+
+    <p class="home-foot">Works on tablets, phones and computers · Turn sound on 🔊</p>
+  </div>
+
+  <script src="js/common.js"></script>
+  <script>
+    // Say the name of the game, then go there.
+    document.querySelectorAll('.tile').forEach((t) => {
+      t.addEventListener('click', (e) => {
+        e.preventDefault();
+        Kid.sfx.pop();
+        Kid.say(t.dataset.say);
+        setTimeout(() => { location.href = t.getAttribute('href'); }, 450);
+      });
+    });
+  </script>
+</body>
+</html>

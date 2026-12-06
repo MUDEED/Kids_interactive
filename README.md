@@ -1,0 +1,68 @@
+# 🎈 Kids Play Land
+
+A colorful, touch-friendly website for children aged **3–5** (kindergarten).
+No reading needed: big buttons, pictures, sounds, and a friendly voice that talks to the child.
+
+| Mode | What kids do |
+|---|---|
+| 🖍️ **Draw** | Free drawing with 10 colors + rainbow brush, 3 brush sizes, eraser, emoji stamps, undo, save picture |
+| 🎨 **Coloring** | Tap to fill 8 pictures (house, fish, flower, car, cat, butterfly, rocket, ice cream). Says the color name |
+| 🧠 **Quiz** | 6 topics: Colors, Shapes, Counting (1–6), Animals & sounds, ABC letters, Big & Small. 5 stars per round |
+| 🧱 **Tower** | Tap to drop smiley blocks from a crane. Counts out loud. Sky turns to space as the tower grows. 💥 knock it down! |
+| 🃏 **Memory** | Flip cards to find pairs. Easy (6), Medium (8), Hard (12 cards) |
+| 🎈 **Balloons** | Pop floating balloons. Learn colors, numbers, or letters (voice says each one) |
+| 🎹 **Music** | 8 rainbow animal keys, 3 instruments, and "follow the star" songs (Twinkle Twinkle, Mary Had a Little Lamb, Row Your Boat) |
+| 🔷 **Shapes** | Drag shapes into their matching outlines |
+
+**Features**
+- Works on tablets, phones, and computers (touch and mouse)
+- No internet libraries, no ads, no tracking, no accounts
+- All sounds are generated in the browser; the voice uses the device's built-in speech
+- Can be **installed like an app** ("Add to Home Screen") and works **offline** after the first visit
+- 🔊 / 🔇 button to turn sound off
+
+## Run it on your computer
+
+Just double-click `index.html`, or for best results (offline mode etc.) run a tiny local server:
+
+```bash
+python3 -m http.server 8000
+# then open http://localhost:8000
+```
+
+## Put it online (free)
+
+This is a plain static website (HTML + CSS + JavaScript), so any free static host works.
+
+### Option A — GitHub Pages
+1. Merge this code into the `main` branch.
+2. On GitHub: **Settings → Pages → Build and deployment → Source: "Deploy from a branch"**, pick `main` and `/ (root)`, then **Save**.
+3. After a minute your site is at `https://<your-username>.github.io/<repo-name>/`.
+
+> ⚠️ GitHub Pages is free only for **public** repositories. For a **private** repo it needs a paid GitHub plan (Pro/Team).
+> Either make the repo public (Settings → General → Danger Zone → Change visibility), or use Option B.
+
+### Option B — Netlify or Cloudflare Pages (free, works with private repos)
+- **Netlify**: [app.netlify.com](https://app.netlify.com) → *Add new site → Import from Git* → pick this repo → leave build command empty, publish directory `.` → Deploy.
+  Or simply drag-and-drop the project folder onto [app.netlify.com/drop](https://app.netlify.com/drop).
+- **Cloudflare Pages**: dashboard → *Workers & Pages → Create → Pages → Connect to Git* → pick this repo → no build command, output directory `/`.
+
+## Install on a tablet like an app
+Open the website, then:
+- **iPad / iPhone (Safari)**: Share button → *Add to Home Screen*
+- **Android (Chrome)**: ⋮ menu → *Install app* / *Add to Home screen*
+
+It opens full-screen without the browser bar, which is great for little ones.
+
+## Project layout
+```
+index.html          Home menu
+draw.html  color.html  quiz.html  tower.html
+memory.html  balloons.html  music.html  shapes.html
+css/style.css       All styles
+js/common.js        Shared sounds, voice, confetti, shapes
+js/<mode>.js        One script per game
+sw.js, manifest.webmanifest, icons/   Offline + install support
+```
+
+When you change files, bump `CACHE` in `sw.js` (e.g. `kids-play-v2`) so installed copies update.
