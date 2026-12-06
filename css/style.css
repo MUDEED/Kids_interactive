@@ -233,7 +233,7 @@ body.home {
 .t-balloon { background: #f15bb5; }
 .t-music { background: #00bb6d; }
 .t-shapes { background: #e0a100; }
-.t-blocks { background: #b9773e; }
+.t-blocks { background: #7cc520; }
 .home-foot { margin-top: 26px; font-size: 16px; opacity: 0.6; text-align: center; }
 
 /* ========== Drawing ========== */
@@ -642,8 +642,8 @@ body.shapes { background: #fff4c7; }
   .seg { gap: 4px !important; }
 }
 
-/* ========== Wooden blocks ========== */
-body.blocks { background: #f6ead7; }
+/* ========== Build (snap-together toy blocks) ========== */
+body.blocks { background: #e9f6ff; }
 .blocks-wrap {
   flex: 1;
   min-height: 0;
@@ -654,24 +654,25 @@ body.blocks { background: #f6ead7; }
   box-shadow: 0 6px 0 rgba(0, 0, 0, 0.12);
 }
 #room { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.build-tray { flex: none; padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 4px; }
+.build-tray .tray-row { justify-content: safe center; padding-bottom: 6px; }
+.build-tray .swatch { width: 44px; height: 44px; }
 .block-tray {
-  flex: none;
   display: flex;
   justify-content: center;
-  gap: clamp(4px, 1.5vw, 14px);
-  padding: 10px 12px 14px;
+  gap: clamp(4px, 1.4vw, 12px);
 }
 .block-btn {
-  flex: 0 1 84px;
+  flex: 0 1 80px;
   min-width: 0;
   aspect-ratio: 1;
   border: none;
-  border-radius: 20px;
+  border-radius: 18px;
   background: #fff;
   box-shadow: 0 5px 0 rgba(0, 0, 0, 0.15);
-  padding: 6px;
+  padding: 5px;
   touch-action: none;
   cursor: var(--cur-grab);
 }
 .block-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.15); cursor: var(--cur-grabbing); }
-.block-btn svg { width: 100%; height: 100%; display: block; pointer-events: none; }
+.block-btn canvas { width: 100%; height: 100%; display: block; pointer-events: none; }

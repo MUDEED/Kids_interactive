@@ -1,85 +1,95 @@
-/* Wooden blocks: free building with real physics (Matter.js). */
+/* Build: snap-together toy blocks (like interlocking waffle cubes) with roofs, domes and flags. */
 (function () {
   'use strict';
 
-  const { Engine, Bodies, Body, Composite, Constraint, Query, Events, Vector, Sleeping } = Matter;
-
   const cv = document.getElementById('room');
   const ctx = cv.getContext('2d');
-  const trayEl = document.getElementById('tray');
+  const colorRow = document.getElementById('trayColors');
+  const pieceRow = document.getElementById('trayPieces');
 
-  const WOOD = ['#e9b97c', '#dca468', '#cf9358', '#f2c992', '#e3ad72'];
-  const PAINT = ['#ff5a5a', '#ffad1f', '#ffd93b', '#4cc46b', '#3d8bff', '#9b6bf2', '#ff7fbf', '#20c5c5'];
-  const MAX_BLOCKS = 80;
+  const COLORS = [
+    { name: 'green', hex: '#a6d924' }, { name: 'red', hex: '#e8322b' }, { name: 'yellow', hex: '#ffcc1f' },
+    { name: 'blue', hex: '#2f86ff' }, { name: 'orange', hex: '#ff8a1f' }, { name: 'pink', hex: '#ff6fb5' },
+    { name: 'purple', hex: '#9b59f6' }, { name: 'white', hex: '#f4f1ea' },
+  ];
+  const PIECES = [
+    { type: 'cube', deco: 'plain', name: 'block' },
+    { type: 'cube', deco: 'window', name: 'window' },
+    { type: 'cube', deco: 'door', name: 'door' },
+    { type: 'cube', deco: 'face', name: 'happy block' },
+    { type: 'roof', name: 'roof' },
+    { type: 'dome', name: 'palace roof' },
+    { type: 'tower', name: 'castle top' },
+    { type: 'flag', name: 'flag' },
+  ];
+  const DECOS = ['plain', 'window', 'door', 'face'];
+  const DECO_WORDS = { plain: 'block', window: 'window', door: 'door', face: 'hello!' };
 
-  const engine = Engine.create({ enableSleeping: true, positionIterations: 10, velocityIterations: 8 });
-  let W = 0, H = 0, dpr = 1, S = 50, floorH = 30, walls = [];
-  let painted = false, gravityOn = true, lastBody = null, started = false;
-  const drags = new Map(); // pointerId -> drag info
-  let lastTap = { body: null, time: 0 };
+  let color = COLORS[0].hex;
+  let W = 0, H = 0, dpr = 1, C = 64, cols = 8, rows = 6, ox = 0, groundY = 0;
+  const grid = new Map();
+  let drag = null;
+  let time = 0;
+  let building = [];
+  const poofs = [];
 
-  /* ---------- Shapes (sizes in units of S) ---------- */
-  const SHAPES = {
-    cube: { icon: '<rect x="15" y="15" width="30" height="30" rx="3"/>', make: (x, y) => rect(x, y, S, S) },
-    brick: { icon: '<rect x="5" y="19" width="50" height="24" rx="3"/>', make: (x, y) => rect(x, y, 2 * S, S) },
-    plank: { icon: '<rect x="2" y="25" width="56" height="10" rx="2"/>', make: (x, y) => rect(x, y, 3 * S, 0.4 * S) },
-    pillar: { icon: '<rect x="22" y="4" width="16" height="52" rx="2"/>', make: (x, y) => rect(x, y, 0.5 * S, 1.9 * S) },
-    triangle: {
-      icon: '<polygon points="30,10 56,48 4,48" stroke-linejoin="round"/>',
-      make: (x, y) => Bodies.fromVertices(x, y, [[{ x: 0, y: -0.75 * S }, { x: S, y: 0.65 * S }, { x: -S, y: 0.65 * S }]], opts()),
-    },
-    half: {
-      icon: '<path d="M6 44 A24 24 0 0 1 54 44 Z"/>',
-      make: (x, y) => {
-        const pts = [];
-        for (let i = 0; i <= 16; i++) {
-          const a = (Math.PI * i) / 16;
-          pts.push({ x: Math.cos(a) * S, y: -Math.sin(a) * S });
+  /* ---------- Grid helpers (row 0 = on the grass) ---------- */
+  const key = (c, r) => c + ',' + r;
+  const at = (c, r) => grid.get(key(c, r));
+  const put = (p, c, r) => { p.c = c; p.r = r; grid.set(key(c, r), p); };
+  const take = (p) => grid.delete(key(p.c, p.r));
+  const cellX = (c) => ox + c * C;
+  const cellY = (r) => groundY - (r + 1) * C;
+
+  // Cubes click onto the side of other cubes; everything can sit on top of something
+  function supported(c, r, type) {
+    if (r === 0 || at(c, r - 1)) return true;
+    if (type === 'cube') {
+      const L = at(c - 1, r), R = at(c + 1, r);
+      return !!((L && L.type === 'cube') || (R && R.type === 'cube'));
+    }
+    return false;
+  }
+
+  // Where would a piece land if dropped at (x, y)?
+  function target(x, y, type) {
+    const c = Math.floor((x - ox) / C);
+    if (c < 0 || c >= cols) return null;
+    let r = Kid.clamp(Math.floor((groundY - y) / C), 0, rows - 1);
+    while (r < rows && at(c, r)) r++;
+    if (r >= rows) return null;
+    while (r > 0 && !supported(c, r, type)) r--;
+    return { c, r };
+  }
+
+  // Pieces that lost their support fall down
+  function settle() {
+    let moved = true;
+    while (moved) {
+      moved = false;
+      const sup = new Set();
+      const queue = [];
+      grid.forEach((p) => { if (p.r === 0) { sup.add(p); queue.push(p); } });
+      while (queue.length) {
+        const p = queue.shift();
+        const next = [at(p.c, p.r + 1)];
+        if (p.type === 'cube') {
+          [at(p.c - 1, p.r), at(p.c + 1, p.r)].forEach((q) => { if (q && q.type === 'cube') next.push(q); });
         }
-        return Bodies.fromVertices(x, y, [pts], opts());
-      },
-    },
-    ball: { icon: '<circle cx="30" cy="30" r="18"/>', make: (x, y) => Bodies.circle(x, y, 0.6 * S, opts()) },
-    arch: {
-      icon: '<path d="M5 14 H55 V48 H43 V31 H17 V48 H5Z" stroke-linejoin="round"/>',
-      make: (x, y) => {
-        const parts = [
-          rect(x, y - 0.45 * S, 2.2 * S, 0.5 * S),
-          rect(x - 0.85 * S, y + 0.25 * S, 0.5 * S, 0.9 * S),
-          rect(x + 0.85 * S, y + 0.25 * S, 0.5 * S, 0.9 * S),
-        ];
-        return Body.create(Object.assign(opts(), { parts }));
-      },
-    },
-  };
-
-  function opts() {
-    return {
-      friction: 0.8,
-      frictionStatic: 1.2,
-      restitution: 0.05,
-      density: 0.002,
-      frictionAir: gravityOn ? 0.012 : 0.18,
-    };
-  }
-  function rect(x, y, w, h) {
-    return Bodies.rectangle(x, y, w, h, Object.assign(opts(), { chamfer: { radius: Math.min(5, h * 0.18) } }));
+        next.forEach((q) => { if (q && !sup.has(q)) { sup.add(q); queue.push(q); } });
+      }
+      [...grid.values()].filter((p) => !sup.has(p)).sort((a, b) => a.r - b.r).forEach((p) => {
+        if (p.r > 0 && !at(p.c, p.r - 1)) {
+          take(p);
+          put(p, p.c, p.r - 1);
+          p.dy -= C;
+          moved = true;
+        }
+      });
+    }
   }
 
-  /* ---------- World ---------- */
-  function buildWalls() {
-    Composite.remove(engine.world, walls);
-    const t = 200;
-    const o = { isStatic: true, friction: 1, label: 'wall' };
-    walls = [
-      Bodies.rectangle(W / 2, H - floorH + t / 2, W + 2 * t, t, o), // floor
-      Bodies.rectangle(-t / 2, H / 2, t, H * 4, o), // left
-      Bodies.rectangle(W + t / 2, H / 2, t, H * 4, o), // right
-      Bodies.rectangle(W / 2, -t / 2, W + 2 * t, t, o), // ceiling
-    ];
-    Composite.add(engine.world, walls);
-  }
-
+  /* ---------- Layout ---------- */
   function resize() {
     const r = cv.getBoundingClientRect();
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -87,359 +97,623 @@
     H = r.height;
     cv.width = Math.round(W * dpr);
     cv.height = Math.round(H * dpr);
-    if (!started) S = Kid.clamp(Math.min(W, H) * 0.1, 32, 76);
-    floorH = Kid.clamp(H * 0.08, 26, 54);
-    buildWalls();
-    blocks().forEach((b) => {
-      if (b.position.x > W - 10 || b.position.y > H - floorH) {
-        Body.setPosition(b, { x: Kid.clamp(b.position.x, S, W - S), y: S * 1.5 });
-      }
+    const grass = Kid.clamp(H * 0.09, 24, 56);
+    C = Math.floor(Kid.clamp(Math.min(W / 7, (H - grass - 30) / 6), 40, 96));
+    cols = Math.max(3, Math.floor((W - 16) / C));
+    rows = Math.max(3, Math.floor((H - grass - 20) / C));
+    ox = Math.round((W - cols * C) / 2);
+    groundY = H - grass;
+    // Keep what was built if the screen changes size
+    const all = [...grid.values()].sort((a, b) => a.r - b.r);
+    grid.clear();
+    all.forEach((p) => {
+      const c = Math.min(p.c, cols - 1);
+      let r = Math.min(p.r, rows - 1);
+      while (r < rows && at(c, r)) r++;
+      if (r < rows) { p.dx = p.dy = 0; put(p, c, r); }
     });
+    settle();
   }
+  new ResizeObserver(resize).observe(cv);
 
-  const blocks = () => Composite.allBodies(engine.world).filter((b) => !b.isStatic && b.parent === b);
-
-  function spawn(kind, x, y) {
-    const b = SHAPES[kind].make(x, y);
-    Body.setPosition(b, { x, y });
-    const pal = painted ? PAINT : WOOD;
-    b.plugin.color = Kid.pick(pal);
-    b.plugin.seed = Math.random() * 100;
-    Composite.add(engine.world, b);
-    const all = blocks();
-    if (all.length > MAX_BLOCKS) Composite.remove(engine.world, all[0]);
-    started = true;
-    return b;
-  }
-
-  /* ---------- Sounds ---------- */
-  let lastKnock = 0;
-  function knock(v) {
-    const now = performance.now();
-    if (now - lastKnock < 70) return;
-    lastKnock = now;
-    const vol = Kid.clamp(v / 12, 0.05, 0.35);
-    Kid.tone(600 + Math.random() * 500, 0.07, 'triangle', vol);
-    Kid.noise(0.04, vol * 1.5, 2400);
-  }
-  Events.on(engine, 'collisionStart', (e) => {
-    e.pairs.forEach((p) => {
-      const a = p.bodyA.parent, b = p.bodyB.parent;
-      const v = Vector.magnitude(Vector.sub(a.velocity, b.velocity));
-      if (v > 2.2) knock(v);
-    });
-  });
-
-  /* ---------- Dragging ---------- */
-  function point(e) {
-    const r = cv.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
-  }
-  function clampPoint(p) {
-    return { x: Kid.clamp(p.x, 8, W - 8), y: Kid.clamp(p.y, 8, H - floorH - 8) };
-  }
-  const trash = () => ({ x: W - 50, y: 50, r: 38 });
-  const inTrash = (p) => { const t = trash(); return Math.hypot(p.x - t.x, p.y - t.y) < t.r + 10; };
-
-  function grab(body, p, e, fromTray) {
-    Sleeping.set(body, false);
-    const c = Constraint.create({
-      pointA: clampPoint(p),
-      bodyB: body,
-      pointB: Vector.sub(p, body.position),
-      stiffness: 0.25,
-      damping: 0.1,
-      angularStiffness: 1,
-      length: 0,
-    });
-    Composite.add(engine.world, c);
-    drags.set(e.pointerId, { c, body, start: p, moved: false, fromTray });
-    lastBody = body;
-  }
-
-  cv.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    const p = point(e);
-    const hits = Query.point(blocks(), p);
-    if (!hits.length) return;
-    const body = hits[hits.length - 1];
-    cv.setPointerCapture(e.pointerId);
-    // Double-tap a block to turn it
-    const now = performance.now();
-    if (lastTap.body === body && now - lastTap.time < 380) {
-      turn(body);
-      lastTap = { body: null, time: 0 };
-    } else {
-      lastTap = { body, time: now };
-    }
-    grab(body, p, e, false);
-    Kid.tone(500, 0.05, 'triangle', 0.12);
-  });
-
-  window.addEventListener('pointermove', (e) => {
-    const d = drags.get(e.pointerId);
-    if (d) {
-      const p = point(e);
-      d.c.pointA = clampPoint(p);
-      if (Math.hypot(p.x - d.start.x, p.y - d.start.y) > 10) d.moved = true;
-      Sleeping.set(d.body, false);
-      return;
-    }
-    // Mouse / pen hover: show an open hand over blocks
-    if (e.target === cv && e.pointerType !== 'touch') {
-      const over = Query.point(blocks(), point(e)).length > 0;
-      cv.style.cursor = over ? 'var(--cur-grab)' : 'var(--cur)';
-    }
-  });
-
-  function release(e) {
-    const d = drags.get(e.pointerId);
-    if (!d) return;
-    drags.delete(e.pointerId);
-    Composite.remove(engine.world, d.c);
-    const p = point(e);
-    if (inTrash(p) && d.moved) {
-      Composite.remove(engine.world, d.body);
-      poof(d.body.position);
-      Kid.sfx.whoosh();
-      return;
-    }
-    if (d.fromTray && !d.moved) {
-      // A quick tap on the tray drops the block from the top
-      Body.setPosition(d.body, { x: Kid.clamp(W / 2 + (Math.random() - 0.5) * W * 0.4, S * 1.5, W - S * 1.5), y: S * 1.4 });
-      Body.setVelocity(d.body, { x: 0, y: 0 });
-    }
-    // Calm the block down so it doesn't fly away when let go
-    Body.setVelocity(d.body, Vector.mult(d.body.velocity, 0.4));
-    Body.setAngularVelocity(d.body, 0);
-  }
-  window.addEventListener('pointerup', release);
-  window.addEventListener('pointercancel', release);
-
-  function turn(body) {
-    if (!body) return;
-    Sleeping.set(body, false);
-    Body.setAngle(body, body.angle + Math.PI / 4);
-    Body.setPosition(body, { x: body.position.x, y: Math.min(body.position.y - 4, H - floorH - S) });
-    Kid.tone(800, 0.08, 'triangle', 0.15, 0, 1100);
-  }
-
-  const poofs = [];
-  function poof(pos) {
-    for (let i = 0; i < 12; i++) {
-      const a = (Math.PI * 2 * i) / 12;
-      poofs.push({ x: pos.x, y: pos.y, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160, life: 0.5 });
-    }
-  }
-
-  /* ---------- Tray ---------- */
-  function buildTray() {
-    trayEl.innerHTML = '';
-    Object.entries(SHAPES).forEach(([kind, s], i) => {
-      const b = document.createElement('button');
-      b.className = 'block-btn';
-      b.setAttribute('aria-label', kind);
-      const fill = painted ? PAINT[i % PAINT.length] : WOOD[i % WOOD.length];
-      b.innerHTML = `<svg viewBox="0 0 60 60"><g fill="${fill}" stroke="#7a5230" stroke-width="2.5">${s.icon}</g></svg>`;
-      b.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        const p = point(e);
-        const start = { x: Kid.clamp(p.x, S * 1.5, W - S * 1.5), y: H - floorH - S * 1.6 };
-        const body = spawn(kind, start.x, start.y);
-        grab(body, start, e, true);
-        drags.get(e.pointerId).start = p;
-        Kid.tone(650, 0.06, 'triangle', 0.15);
-      });
-      trayEl.appendChild(b);
-    });
-  }
-
-  /* ---------- Drawing ---------- */
+  /* ---------- Drawing pieces ---------- */
   function shade(hex, amt) {
     const n = [1, 3, 5].map((i) => Kid.clamp(parseInt(hex.slice(i, i + 2), 16) + amt, 0, 255));
     return `rgb(${n.join(',')})`;
   }
-  function partPath(part) {
-    ctx.beginPath();
-    if (part.circleRadius) {
-      ctx.arc(part.position.x, part.position.y, part.circleRadius, 0, Math.PI * 2);
-    } else {
-      const v = part.vertices;
-      ctx.moveTo(v[0].x, v[0].y);
-      for (let i = 1; i < v.length; i++) ctx.lineTo(v[i].x, v[i].y);
-      ctx.closePath();
-    }
-  }
-  function drawBody(b, lifted) {
-    const parts = b.parts.length > 1 ? b.parts.slice(1) : [b];
-    const col = b.plugin.color;
-    if (lifted) {
-      ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,.3)';
-      ctx.shadowBlur = 14;
-      ctx.shadowOffsetY = 8;
-    }
-    parts.forEach((p) => { partPath(p); ctx.fillStyle = col; ctx.fill(); });
-    if (lifted) ctx.restore();
-    // wood grain
-    parts.forEach((p) => {
-      ctx.save();
-      partPath(p);
-      ctx.clip();
-      ctx.translate(b.position.x, b.position.y);
-      ctx.rotate(b.angle);
-      ctx.strokeStyle = 'rgba(110,60,20,.16)';
-      ctx.lineWidth = 2;
-      for (let i = -6; i <= 6; i++) {
-        const y = i * S * 0.2 + (b.plugin.seed % 7);
-        ctx.beginPath();
-        ctx.moveTo(-S * 2, y);
-        ctx.bezierCurveTo(-S * 0.6, y - 6, S * 0.6, y + 6, S * 2, y);
-        ctx.stroke();
-      }
-      ctx.fillStyle = 'rgba(255,255,255,.18)';
-      ctx.fillRect(-S * 2, -S * 2, S * 4, S * 0.15 + 2);
-      ctx.restore();
-    });
-    ctx.lineWidth = 2.5;
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = shade(col, -80);
-    parts.forEach((p) => { partPath(p); ctx.stroke(); });
+  function rr(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
   }
 
-  function drawRoom() {
-    // wall
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#fff4e2');
-    g.addColorStop(1, '#ffe2bf');
-    ctx.fillStyle = g;
+  // The interlocking toy cube
+  function drawCube(g, x, y, s, col, deco) {
+    const pad = s * 0.03;
+    x += pad; y += pad; s -= pad * 2;
+    const t = s * 0.12;           // thickness of the bumpy edge
+    const n = 5;                   // bumps per side
+    const dark = shade(col, -45);
+    rr(g, x, y, s, s, s * 0.07);
+    g.fillStyle = col;
+    g.fill();
+    // notches along the edges, like the clip-together rim
+    g.fillStyle = shade(col, -28);
+    for (let i = 1; i < n; i += 2) {
+      const a = (s * i) / n, w = s / n;
+      g.fillRect(x + a, y, w, t * 0.8);
+      g.fillRect(x + a, y + s - t * 0.8, w, t * 0.8);
+      g.fillRect(x, y + a, t * 0.8, w);
+      g.fillRect(x + s - t * 0.8, y + a, t * 0.8, w);
+    }
+    // bump highlights
+    g.fillStyle = 'rgba(255,255,255,.35)';
+    for (let i = 0; i < n; i += 2) {
+      const a = (s * i) / n;
+      g.fillRect(x + a + s * 0.03, y + s * 0.02, s / n - s * 0.06, t * 0.25);
+    }
+    // raised inner panel
+    rr(g, x + t, y + t, s - 2 * t, s - 2 * t, s * 0.05);
+    g.fillStyle = shade(col, 12);
+    g.fill();
+    g.lineWidth = Math.max(1.5, s * 0.025);
+    g.strokeStyle = shade(col, -30);
+    g.stroke();
+    // outline
+    rr(g, x, y, s, s, s * 0.07);
+    g.lineWidth = Math.max(1.5, s * 0.03);
+    g.strokeStyle = dark;
+    g.stroke();
+
+    const cx = x + s / 2;
+    g.lineCap = 'round';
+    if (deco === 'window') {
+      const ww = s * 0.46, wh = s * 0.56, wx = cx - ww / 2, wy = y + s * 0.2;
+      archPath(g, wx, wy, ww, wh);
+      g.fillStyle = '#d8f1ff';
+      g.fill();
+      g.lineWidth = s * 0.05;
+      g.strokeStyle = '#ffffff';
+      g.stroke();
+      g.lineWidth = s * 0.03;
+      g.beginPath();
+      g.moveTo(cx, wy + ww * 0.25); g.lineTo(cx, wy + wh);
+      g.moveTo(wx, wy + wh * 0.45); g.lineTo(wx + ww, wy + wh * 0.45);
+      g.moveTo(wx, wy + wh * 0.72); g.lineTo(wx + ww, wy + wh * 0.72);
+      g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.6)';
+      g.fillRect(wx + ww * 0.1, wy + wh * 0.5, ww * 0.12, wh * 0.18);
+    } else if (deco === 'door') {
+      const dw = s * 0.42, dh = s * 0.64, dx = cx - dw / 2, dy = y + s - t - dh;
+      archPath(g, dx, dy, dw, dh);
+      g.fillStyle = '#b8743a';
+      g.fill();
+      g.lineWidth = s * 0.045;
+      g.strokeStyle = '#ffffff';
+      g.stroke();
+      g.strokeStyle = 'rgba(80,40,10,.35)';
+      g.lineWidth = s * 0.02;
+      g.beginPath(); g.moveTo(cx, dy + dw * 0.3); g.lineTo(cx, dy + dh); g.stroke();
+      g.fillStyle = '#ffd60a';
+      g.beginPath(); g.arc(cx + dw * 0.28, dy + dh * 0.6, s * 0.035, 0, Math.PI * 2); g.fill();
+    } else if (deco === 'face') {
+      const ink = '#2d2a32';
+      g.fillStyle = ink;
+      rr(g, cx - s * 0.2, y + s * 0.28, s * 0.1, s * 0.18, s * 0.04); g.fill();
+      rr(g, cx + s * 0.1, y + s * 0.28, s * 0.1, s * 0.18, s * 0.04); g.fill();
+      g.fillStyle = '#fff';
+      g.fillRect(cx - s * 0.17, y + s * 0.3, s * 0.035, s * 0.05);
+      g.fillRect(cx + s * 0.13, y + s * 0.3, s * 0.035, s * 0.05);
+      // big smile with two teeth
+      g.beginPath();
+      g.moveTo(cx - s * 0.2, y + s * 0.56);
+      g.quadraticCurveTo(cx, y + s * 0.8, cx + s * 0.2, y + s * 0.56);
+      g.closePath();
+      g.fillStyle = ink;
+      g.fill();
+      g.fillStyle = '#fff';
+      g.fillRect(cx - s * 0.09, y + s * 0.565, s * 0.08, s * 0.07);
+      g.fillRect(cx + s * 0.01, y + s * 0.565, s * 0.08, s * 0.07);
+      g.fillStyle = 'rgba(255,120,150,.45)';
+      g.beginPath(); g.arc(cx - s * 0.27, y + s * 0.55, s * 0.05, 0, Math.PI * 2); g.arc(cx + s * 0.27, y + s * 0.55, s * 0.05, 0, Math.PI * 2); g.fill();
+    }
+  }
+  function archPath(g, x, y, w, h) {
+    g.beginPath();
+    g.moveTo(x, y + h);
+    g.lineTo(x, y + w * 0.4);
+    g.quadraticCurveTo(x, y, x + w / 2, y);
+    g.quadraticCurveTo(x + w, y, x + w, y + w * 0.4);
+    g.lineTo(x + w, y + h);
+    g.closePath();
+  }
+
+  // Roof over a run of n cells (joins neighbours into one big roof)
+  function drawRoof(g, x, y, s, n, col) {
+    const over = s * 0.12, bottom = y + s, top = y + s * 0.12;
+    const x0 = x - over, x1 = x + n * s + over;
+    const outline = () => {
+      g.beginPath();
+      if (n === 1) {
+        g.moveTo(x0, bottom); g.lineTo(x + s / 2, top); g.lineTo(x1, bottom);
+      } else {
+        g.moveTo(x0, bottom); g.lineTo(x + s * 0.55, top); g.lineTo(x + n * s - s * 0.55, top); g.lineTo(x1, bottom);
+      }
+      g.closePath();
+    };
+    outline();
+    g.fillStyle = col;
+    g.fill();
+    g.save();
+    g.clip();
+    g.strokeStyle = shade(col, -40);
+    g.lineWidth = Math.max(1, s * 0.025);
+    for (let yy = bottom - s * 0.18; yy > top; yy -= s * 0.18) {
+      g.beginPath(); g.moveTo(x0, yy); g.lineTo(x1, yy); g.stroke();
+      const off = Math.round((bottom - yy) / (s * 0.18)) % 2 ? s * 0.11 : 0;
+      for (let xx = x0 + off; xx < x1; xx += s * 0.22) {
+        g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx, yy + s * 0.18); g.stroke();
+      }
+    }
+    g.fillStyle = 'rgba(255,255,255,.25)';
+    g.fillRect(x0, top, x1 - x0, s * 0.06);
+    g.restore();
+    outline();
+    g.lineWidth = Math.max(1.5, s * 0.035);
+    g.lineJoin = 'round';
+    g.strokeStyle = shade(col, -60);
+    g.stroke();
+    // eave board
+    rr(g, x0, bottom - s * 0.08, x1 - x0, s * 0.1, s * 0.03);
+    g.fillStyle = shade(col, -35);
+    g.fill();
+  }
+
+  // Palace onion dome
+  function drawDome(g, x, y, s, col) {
+    const cx = x + s / 2, b = y + s;
+    const gold = '#ffc83d';
+    rr(g, x + s * 0.12, b - s * 0.2, s * 0.76, s * 0.2, s * 0.03);
+    g.fillStyle = gold; g.fill();
+    g.lineWidth = Math.max(1.5, s * 0.03); g.strokeStyle = '#b8860b'; g.stroke();
+    const bulb = () => {
+      g.beginPath();
+      g.moveTo(cx - s * 0.36, b - s * 0.2);
+      g.bezierCurveTo(cx - s * 0.56, b - s * 0.48, cx - s * 0.12, b - s * 0.6, cx, b - s * 0.84);
+      g.bezierCurveTo(cx + s * 0.12, b - s * 0.6, cx + s * 0.56, b - s * 0.48, cx + s * 0.36, b - s * 0.2);
+      g.closePath();
+    };
+    bulb();
+    g.fillStyle = col; g.fill();
+    g.save(); g.clip();
+    g.strokeStyle = 'rgba(255,255,255,.35)';
+    g.lineWidth = s * 0.05;
+    for (let i = -2; i <= 2; i++) {
+      g.beginPath(); g.moveTo(cx + i * s * 0.16, b - s * 0.2); g.quadraticCurveTo(cx + i * s * 0.12, b - s * 0.55, cx, b - s * 0.84); g.stroke();
+    }
+    g.restore();
+    bulb();
+    g.lineWidth = Math.max(1.5, s * 0.03); g.strokeStyle = shade(col, -60); g.stroke();
+    g.strokeStyle = '#b8860b'; g.lineWidth = s * 0.04;
+    g.beginPath(); g.moveTo(cx, b - s * 0.84); g.lineTo(cx, b - s * 0.98); g.stroke();
+    g.fillStyle = gold;
+    g.beginPath(); g.arc(cx, b - s * 0.9, s * 0.05, 0, Math.PI * 2); g.fill();
+  }
+
+  // Castle battlement top
+  function drawTower(g, x, y, s, col) {
+    const b = y + s, pad = s * 0.03;
+    const base = s * 0.38, mh = s * 0.3, mw = s * 0.22;
+    g.fillStyle = col;
+    g.strokeStyle = shade(col, -50);
+    g.lineWidth = Math.max(1.5, s * 0.03);
+    const x0 = x + pad, x1 = x + s - pad, top = b - base - mh, mid = b - base, xm = x + s / 2 - mw / 2;
+    g.beginPath();
+    [[x0, b], [x0, top], [x0 + mw, top], [x0 + mw, mid], [xm, mid], [xm, top], [xm + mw, top], [xm + mw, mid],
+      [x1 - mw, mid], [x1 - mw, top], [x1, top], [x1, b]].forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+    g.closePath();
+    g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.3)';
+    g.fillRect(x + pad * 2, b - base - mh + 2, s * 0.18, s * 0.04);
+    g.fillStyle = shade(col, -60);
+    rr(g, x + s / 2 - s * 0.04, b - base * 0.8, s * 0.08, base * 0.55, s * 0.04); g.fill();
+  }
+
+  // Waving flag on a pole
+  function drawFlag(g, x, y, s, col, t) {
+    const px = x + s * 0.3, b = y + s, top = y + s * 0.05;
+    g.fillStyle = '#7a7f8a';
+    rr(g, px - s * 0.12, b - s * 0.08, s * 0.24, s * 0.08, s * 0.03); g.fill();
+    g.strokeStyle = '#5b606b'; g.lineWidth = s * 0.05; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(px, b - s * 0.05); g.lineTo(px, top); g.stroke();
+    g.fillStyle = '#ffc83d';
+    g.beginPath(); g.arc(px, top, s * 0.05, 0, Math.PI * 2); g.fill();
+    const fw = s * 0.6, fh = s * 0.36, fy = top + s * 0.06;
+    g.beginPath();
+    g.moveTo(px, fy);
+    for (let i = 0; i <= 10; i++) {
+      const xx = px + (fw * i) / 10;
+      g.lineTo(xx, fy + Math.sin(t * 5 + i * 0.7) * s * 0.04 * (i / 10));
+    }
+    for (let i = 10; i >= 0; i--) {
+      const xx = px + (fw * i) / 10;
+      g.lineTo(xx, fy + fh + Math.sin(t * 5 + i * 0.7) * s * 0.04 * (i / 10));
+    }
+    g.closePath();
+    g.fillStyle = col; g.fill();
+    g.lineWidth = Math.max(1, s * 0.025); g.strokeStyle = shade(col, -60); g.stroke();
+    g.fillStyle = '#fff';
+    g.font = `${s * 0.2}px sans-serif`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('★', px + fw * 0.45, fy + fh / 2 + Math.sin(t * 5 + 3) * s * 0.02);
+  }
+
+  function drawPiece(g, p, x, y, s, t, run) {
+    if (p.type === 'cube') drawCube(g, x, y, s, p.color, p.deco);
+    else if (p.type === 'roof') drawRoof(g, x, y, s, run || 1, p.color);
+    else if (p.type === 'dome') drawDome(g, x, y, s, p.color);
+    else if (p.type === 'tower') drawTower(g, x, y, s, p.color);
+    else if (p.type === 'flag') drawFlag(g, x, y, s, p.color, t);
+  }
+
+  /* ---------- Scene ---------- */
+  const clouds = Array.from({ length: 5 }, (_, i) => ({ x: Math.random(), y: 0.08 + i * 0.07, s: 0.7 + Math.random() * 0.6, v: 0.004 + Math.random() * 0.006 }));
+
+  function drawScene(dt) {
+    const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+    sky.addColorStop(0, '#74ccff');
+    sky.addColorStop(1, '#dff4ff');
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
-    // window with sky
-    const ww = Math.min(W * 0.22, 180), wh = ww * 0.75, wx = W * 0.08, wy = H * 0.12;
-    ctx.fillStyle = '#bfe9ff';
-    ctx.fillRect(wx, wy, ww, wh);
-    ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.arc(wx + ww * 0.35, wy + wh * 0.45, wh * 0.13, 0, Math.PI * 2); ctx.arc(wx + ww * 0.5, wy + wh * 0.38, wh * 0.17, 0, Math.PI * 2); ctx.arc(wx + ww * 0.65, wy + wh * 0.45, wh * 0.13, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#c98f55';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(wx, wy, ww, wh);
-    ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(wx + ww / 2, wy); ctx.lineTo(wx + ww / 2, wy + wh); ctx.moveTo(wx, wy + wh / 2); ctx.lineTo(wx + ww, wy + wh / 2); ctx.stroke();
-    // floor boards
-    const fy = H - floorH;
-    ctx.fillStyle = '#b8814f';
-    ctx.fillRect(0, fy, W, floorH);
-    ctx.fillStyle = '#9c6a3d';
-    ctx.fillRect(0, fy, W, 5);
-    ctx.strokeStyle = 'rgba(80,45,15,.3)';
-    ctx.lineWidth = 2;
-    for (let x = 60; x < W; x += 120) { ctx.beginPath(); ctx.moveTo(x, fy + 5); ctx.lineTo(x, H); ctx.stroke(); }
+    // clouds
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    clouds.forEach((c) => {
+      c.x = (c.x + c.v * dt) % 1.2;
+      const x = c.x * (W + 200) - 100, y = c.y * H, s = c.s * C * 0.5;
+      ctx.beginPath(); ctx.arc(x, y, s, 0, Math.PI * 2); ctx.arc(x + s, y - s * 0.5, s * 1.2, 0, Math.PI * 2); ctx.arc(x + s * 2.1, y, s, 0, Math.PI * 2); ctx.fill();
+    });
+    // sun
+    ctx.fillStyle = '#ffe14d';
+    ctx.beginPath(); ctx.arc(W - C * 1.6, C * 0.9, C * 0.45, 0, Math.PI * 2); ctx.fill();
+    // building spots: soft dots
+    ctx.fillStyle = 'rgba(255,255,255,.55)';
+    for (let c = 0; c <= cols; c++) {
+      for (let r = 0; r <= rows; r++) {
+        ctx.beginPath(); ctx.arc(cellX(c), groundY - r * C, 2.2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    // grass
+    ctx.fillStyle = '#6cc644';
+    ctx.fillRect(0, groundY, W, H - groundY);
+    ctx.fillStyle = '#58b032';
+    for (let x = 0; x < W; x += 24) { ctx.beginPath(); ctx.arc(x + 12, groundY + 2, 12, Math.PI, 0); ctx.fill(); }
+    ctx.fillStyle = 'rgba(255,255,255,.18)';
+    ctx.fillRect(0, groundY + 10, W, 4);
   }
 
   function drawTrash() {
-    const dragging = drags.size > 0;
+    if (!drag || !drag.moved) return;
     const t = trash();
-    let hot = false;
-    drags.forEach((d) => { if (d.moved && inTrash(d.c.pointA)) hot = true; });
-    ctx.globalAlpha = dragging ? 1 : 0.35;
-    ctx.fillStyle = hot ? '#ffcccc' : '#ffffff';
-    ctx.beginPath();
-    ctx.arc(t.x, t.y, t.r * (hot ? 1.15 : 1), 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = hot ? '#ff3b3b' : 'rgba(0,0,0,.2)';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([8, 6]);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    const hot = inTrash(drag);
+    ctx.fillStyle = hot ? '#ffcccc' : 'rgba(255,255,255,.85)';
+    ctx.beginPath(); ctx.arc(t.x, t.y, t.r * (hot ? 1.15 : 1), 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = hot ? '#ff3b3b' : 'rgba(0,0,0,.25)';
+    ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.stroke(); ctx.setLineDash([]);
     ctx.font = `${t.r}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('🗑️', t.x, t.y + 2);
-    ctx.globalAlpha = 1;
   }
+  const trash = () => ({ x: 52, y: 52, r: 38 });
+  const inTrash = (d) => Math.hypot(d.x - trash().x, d.y - trash().y) < trash().r + 12;
 
   function draw(dt) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawRoom();
+    drawScene(dt);
     drawTrash();
-    const lifted = new Set([...drags.values()].map((d) => d.body));
-    blocks().forEach((b) => { if (!lifted.has(b)) drawBody(b, false); });
-    lifted.forEach((b) => drawBody(b, true));
+
+    // pieces, bottom row first; settled roofs next to each other join up
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const p = at(c, r);
+        if (!p) continue;
+        const still = (q) => q && q.type === 'roof' && Math.abs(q.dx) < 0.5 && Math.abs(q.dy) < 0.5;
+        if (p.type === 'roof' && still(p)) {
+          if (still(at(c - 1, r))) continue; // drawn as part of the run to its left
+          let n = 1;
+          while (still(at(c + n, r))) n++;
+          drawPiece(ctx, p, cellX(c), cellY(r), C, time, n);
+          continue;
+        }
+        const sq = p.sq || 0;
+        ctx.save();
+        ctx.translate(cellX(c) + p.dx + C / 2, cellY(r) + p.dy + C);
+        ctx.scale(1 + sq * 0.1, 1 - sq * 0.12);
+        drawPiece(ctx, p, -C / 2, -C, C, time);
+        ctx.restore();
+      }
+    }
+
+    // dragged piece + where it will land
+    if (drag && drag.moved) {
+      const tg = inTrash(drag) ? null : target(drag.x, drag.y, drag.piece.type);
+      if (tg) {
+        ctx.setLineDash([8, 6]);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#ffffff';
+        rr(ctx, cellX(tg.c) + 3, cellY(tg.r) + 3, C - 6, C - 6, 8);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.save();
+      ctx.globalAlpha = 0.92;
+      ctx.shadowColor = 'rgba(0,0,0,.3)';
+      ctx.shadowBlur = 16;
+      ctx.shadowOffsetY = 10;
+      ctx.translate(drag.x, drag.y);
+      ctx.scale(1.1, 1.1);
+      drawPiece(ctx, drag.piece, -C / 2, -C / 2, C, time);
+      ctx.restore();
+    }
 
     for (let i = poofs.length - 1; i >= 0; i--) {
       const p = poofs[i];
       p.life -= dt;
       if (p.life <= 0) { poofs.splice(i, 1); continue; }
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      ctx.fillStyle = `rgba(200,170,130,${p.life * 2})`;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
-      ctx.fill();
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      ctx.fillStyle = `rgba(255,255,255,${p.life * 2})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, Math.PI * 2); ctx.fill();
     }
 
-    if (!started) {
+    if (!grid.size && !drag && !building.length) {
       ctx.font = `bold ${Kid.clamp(W * 0.045, 20, 36)}px ${getComputedStyle(document.body).fontFamily}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#7a5230';
-      ctx.fillText('Drag a block up here! 👆', W / 2, H * 0.55);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(255,255,255,.8)';
+      ctx.fillStyle = '#2d6a12';
+      const lines = ctx.measureText('Drag blocks here and build a house! 🏠').width > W - 30
+        ? ['Drag blocks here', 'and build a house! 🏠'] : ['Drag blocks here and build a house! 🏠'];
+      const lh = Kid.clamp(W * 0.055, 26, 44);
+      lines.forEach((msg, i) => {
+        const y = H * 0.42 + (i - (lines.length - 1) / 2) * lh;
+        ctx.strokeText(msg, W / 2, y);
+        ctx.fillText(msg, W / 2, y);
+      });
     }
   }
 
-  /* ---------- Loop ---------- */
-  let last = performance.now(), acc = 0;
-  const STEP = 1000 / 60;
+  /* ---------- Sounds ---------- */
+  function clack() {
+    Kid.tone(900, 0.04, 'square', 0.06);
+    Kid.tone(1300, 0.05, 'triangle', 0.15, 0.03);
+    Kid.noise(0.03, 0.25, 3000);
+  }
+
+  /* ---------- Animation loop ---------- */
+  let last = performance.now();
   function frame(now) {
-    const ms = Math.min(now - last, 100);
+    const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
-    acc += ms;
-    while (acc >= STEP) {
-      Engine.update(engine, STEP);
-      acc -= STEP;
-    }
-    // Rescue blocks that escaped the room
-    blocks().forEach((b) => {
-      const p = b.position;
-      if (p.y > H + 100 || p.x < -100 || p.x > W + 100 || p.y < -200) {
-        Body.setPosition(b, { x: Kid.clamp(p.x, S * 1.5, W - S * 1.5), y: S * 1.5 });
-        Body.setVelocity(b, { x: 0, y: 0 });
+    time += dt;
+    grid.forEach((p) => {
+      if (p.dy < 0) {
+        p.vy = (p.vy || 0) + 2600 * dt;
+        p.dy = Math.min(0, p.dy + p.vy * dt);
+        if (p.dy === 0) { if (p.vy > 150) { clack(); p.sq = 1; } p.vy = 0; }
+      } else if (p.dy > 0) {
+        p.dy = Math.max(0, p.dy - Math.max(p.dy * 12 * dt, 40 * dt));
+        if (p.dy === 0) { clack(); p.sq = 1; }
       }
+      if (p.dx) { p.dx += (0 - p.dx) * Math.min(1, dt * 14); if (Math.abs(p.dx) < 0.5) p.dx = 0; }
+      if (p.sq > 0) p.sq = Math.max(0, p.sq - dt * 6);
     });
-    draw(ms / 1000);
+    draw(dt);
     requestAnimationFrame(frame);
   }
 
-  /* ---------- Buttons ---------- */
-  const gBtn = document.getElementById('gravity');
-  gBtn.onclick = () => {
-    gravityOn = !gravityOn;
-    engine.gravity.y = gravityOn ? 1 : 0;
-    gBtn.textContent = gravityOn ? '🍎' : '🎈';
-    gBtn.classList.toggle('on', gravityOn);
-    blocks().forEach((b) => {
-      b.frictionAir = gravityOn ? 0.012 : 0.18;
-      Sleeping.set(b, false);
-      if (!gravityOn) { Body.setVelocity(b, { x: 0, y: 0 }); Body.setAngularVelocity(b, 0); }
+  /* ---------- Placing ---------- */
+  function newPiece(def, col) {
+    return { type: def.type, deco: def.deco || 'plain', color: col, dx: 0, dy: 0, vy: 0, sq: 0 };
+  }
+
+  function placeAt(p, c, r, fromX, fromY) {
+    put(p, c, r);
+    p.vy = 0;
+    if (fromX == null) { p.dx = 0; p.dy = -(cellY(r) + C * 1.2); }
+    else { p.dx = fromX - C / 2 - cellX(c); p.dy = fromY - C / 2 - cellY(r); }
+  }
+
+  // Tap on the tray: put the piece on the lowest free spot near the middle
+  function autoPlace(p) {
+    const mid = (cols - 1) / 2;
+    const order = [...Array(cols).keys()].sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
+    let best = null;
+    order.forEach((c) => {
+      let r = 0;
+      while (r < rows && at(c, r)) r++;
+      if (r < rows && (!best || r < best.r)) best = { c, r };
     });
-    Kid.say(gravityOn ? 'Blocks fall down' : 'Blocks float');
-  };
-  const pBtn = document.getElementById('paint');
-  pBtn.onclick = () => {
-    painted = !painted;
-    pBtn.classList.toggle('on', painted);
-    buildTray();
-    Kid.say(painted ? 'Colorful blocks' : 'Wooden blocks');
-  };
-  document.getElementById('rotate').onclick = () => turn(lastBody && blocks().includes(lastBody) ? lastBody : null);
+    if (best) placeAt(p, best.c, best.r);
+  }
+
+  function say(p) {
+    if (p.type === 'cube') Kid.say(DECO_WORDS[p.deco]);
+    else Kid.say(PIECES.find((d) => d.type === p.type).name);
+  }
+
+  function point(e) {
+    const r = cv.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  cv.addEventListener('pointerdown', (e) => {
+    if (drag) return;
+    e.preventDefault();
+    const pt = point(e);
+    const c = Math.floor((pt.x - ox) / C), r = Math.floor((groundY - pt.y) / C);
+    const p = at(c, r);
+    if (!p || building.length) return;
+    cv.setPointerCapture(e.pointerId);
+    take(p);
+    drag = { id: e.pointerId, piece: p, x: pt.x, y: pt.y, start: pt, moved: false, origin: { c, r } };
+    Kid.tone(520, 0.05, 'triangle', 0.12);
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (drag && e.pointerId === drag.id) {
+      const pt = point(e);
+      drag.x = pt.x;
+      drag.y = pt.y;
+      if (Math.hypot(pt.x - drag.start.x, pt.y - drag.start.y) > 10) drag.moved = true;
+      return;
+    }
+    if (e.target === cv && e.pointerType !== 'touch') {
+      const pt = point(e);
+      cv.style.cursor = at(Math.floor((pt.x - ox) / C), Math.floor((groundY - pt.y) / C)) ? 'var(--cur-grab)' : 'var(--cur)';
+    }
+  });
+
+  function release(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    const p = d.piece;
+    const inside = d.x >= 0 && d.x <= W && d.y >= 0 && d.y <= H;
+
+    if (!d.moved) {
+      if (d.origin) {
+        // Tap on a block: change its face, or repaint a topper
+        put(p, d.origin.c, d.origin.r);
+        if (p.type === 'cube') p.deco = DECOS[(DECOS.indexOf(p.deco) + 1) % DECOS.length];
+        else {
+          const i = COLORS.findIndex((x) => x.hex === p.color);
+          p.color = p.color === color ? COLORS[(i + 1) % COLORS.length].hex : color;
+        }
+        p.sq = 1;
+        Kid.sfx.pop();
+        say(p);
+      } else {
+        autoPlace(p);
+        if (p.type !== 'cube') say(p);
+      }
+    } else if (inTrash(d) || !inside) {
+      poof(d.x, d.y);
+      Kid.sfx.whoosh();
+    } else {
+      const tg = target(d.x, d.y, p.type);
+      if (tg) {
+        placeAt(p, tg.c, tg.r, d.x, d.y);
+        if (p.type !== 'cube') say(p);
+      } else if (d.origin) {
+        put(p, d.origin.c, d.origin.r);
+        p.dx = d.x - C / 2 - cellX(d.origin.c);
+        p.dy = d.y - C / 2 - cellY(d.origin.r);
+      }
+    }
+    settle();
+  }
+  window.addEventListener('pointerup', release);
+  window.addEventListener('pointercancel', release);
+
+  function poof(x, y) {
+    for (let i = 0; i < 12; i++) {
+      const a = (Math.PI * 2 * i) / 12;
+      poofs.push({ x, y, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, life: 0.5 });
+    }
+  }
+
+  /* ---------- Tray ---------- */
+  function buildTray() {
+    pieceRow.innerHTML = '';
+    PIECES.forEach((def) => {
+      const b = document.createElement('button');
+      b.className = 'block-btn';
+      b.setAttribute('aria-label', def.name);
+      const c = document.createElement('canvas');
+      c.width = c.height = 120;
+      const g = c.getContext('2d');
+      const shown = newPiece(def, color);
+      drawPiece(g, shown, 14, def.type === 'cube' ? 14 : 22, 92, 0.3);
+      b.appendChild(c);
+      b.addEventListener('pointerdown', (e) => {
+        if (drag || building.length) return;
+        e.preventDefault();
+        b.setPointerCapture(e.pointerId);
+        const pt = point(e);
+        drag = { id: e.pointerId, piece: newPiece(def, color), x: pt.x, y: pt.y, start: pt, moved: false, origin: null };
+        Kid.tone(650, 0.05, 'triangle', 0.12);
+      });
+      pieceRow.appendChild(b);
+    });
+  }
+
+  COLORS.forEach((col, i) => {
+    const b = document.createElement('button');
+    b.className = 'swatch' + (i === 0 ? ' sel' : '');
+    b.style.background = col.hex;
+    b.setAttribute('aria-label', col.name);
+    b.onclick = () => {
+      color = col.hex;
+      colorRow.querySelectorAll('.swatch').forEach((s) => s.classList.remove('sel'));
+      b.classList.add('sel');
+      buildTray();
+      Kid.say(col.name);
+    };
+    colorRow.appendChild(b);
+  });
+
+  /* ---------- Example builds ---------- */
+  const W_ = 'window', D_ = 'door', F_ = 'face', P_ = 'plain';
+  const IDEAS = [
+    { name: 'house', parts: [
+      [-1, 0, W_], [0, 0, D_], [1, 0, W_], [-1, 1, P_], [0, 1, F_], [1, 1, P_],
+      [-1, 2, 'roof'], [0, 2, 'roof'], [1, 2, 'roof'], [0, 3, 'flag']] },
+    { name: 'palace', parts: [
+      [-2, 0, W_], [-1, 0, P_], [0, 0, D_], [1, 0, P_], [2, 0, W_],
+      [-2, 1, W_], [-1, 1, F_], [0, 1, W_], [1, 1, F_], [2, 1, W_],
+      [-2, 2, P_], [-1, 2, 'tower'], [0, 2, P_], [1, 2, 'tower'], [2, 2, P_],
+      [-2, 3, 'dome'], [0, 3, W_], [2, 3, 'dome'], [0, 4, 'dome'], [0, 5, 'flag']] },
+    { name: 'castle', parts: [
+      [-2, 0, P_], [-1, 0, W_], [0, 0, D_], [1, 0, W_], [2, 0, P_],
+      [-2, 1, W_], [-1, 1, P_], [0, 1, F_], [1, 1, P_], [2, 1, W_],
+      [-2, 2, P_], [-1, 2, 'tower'], [0, 2, 'tower'], [1, 2, 'tower'], [2, 2, P_],
+      [-2, 3, 'tower'], [2, 3, 'tower'], [-2, 4, 'flag'], [2, 4, 'flag']] },
+  ];
+  let ideaIndex = 0;
+
+  function showIdea() {
+    if (building.length) return;
+    const idea = IDEAS[ideaIndex++ % IDEAS.length];
+    grid.clear();
+    const mid = Math.floor(cols / 2);
+    const wall = Kid.pick(COLORS.slice(0, 7)).hex;
+    let top = Kid.pick(COLORS.filter((c) => c.hex !== wall && c.name !== 'white')).hex;
+    building = idea.parts
+      .filter(([dc, r]) => mid + dc >= 0 && mid + dc < cols && r < rows)
+      .map(([dc, r, kind]) => ({ c: mid + dc, r, kind }));
+    Kid.say(`Let's build a ${idea.name}!`);
+    const step = () => {
+      const b = building.shift();
+      if (!b) { Kid.sfx.good(); Kid.say(`Ta-da! A ${idea.name}!`); return; }
+      const isCube = DECOS.includes(b.kind);
+      const p = newPiece(isCube ? { type: 'cube', deco: b.kind } : { type: b.kind }, isCube ? wall : top);
+      if (b.kind === 'flag') p.color = '#e8322b';
+      placeAt(p, b.c, b.r);
+      setTimeout(step, 170);
+    };
+    step();
+  }
+
+  document.getElementById('example').onclick = showIdea;
   document.getElementById('clear').onclick = () => {
-    blocks().forEach((b) => poof(b.position));
-    Composite.remove(engine.world, blocks());
-    lastBody = null;
+    if (building.length) return;
+    grid.forEach((p) => poof(cellX(p.c) + C / 2, cellY(p.r) + C / 2));
+    grid.clear();
     Kid.sfx.whoosh();
   };
 
-  new ResizeObserver(resize).observe(cv);
   resize();
   buildTray();
   requestAnimationFrame(frame);

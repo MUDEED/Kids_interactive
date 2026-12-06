@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <title>Blocks · Kids Play Land</title>
+  <title>Build · Kids Play Land</title>
   <meta name="theme-color" content="#ffd60a">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -13,20 +13,20 @@
 <body class="app blocks">
   <header class="topbar">
     <a class="round-btn" href="index.html" aria-label="Home">🏠</a>
-    <h1>🪵 Blocks</h1>
+    <h1>🏰 Build</h1>
     <div class="spacer"></div>
-    <button class="round-btn on" id="gravity" aria-label="Gravity on">🍎</button>
-    <button class="round-btn" id="paint" aria-label="Painted blocks">🌈</button>
-    <button class="round-btn" id="rotate" aria-label="Turn block">🔄</button>
+    <button class="round-btn" id="example" aria-label="Show an idea">✨</button>
     <button class="round-btn" id="clear" aria-label="Clear all">🧹</button>
     <button class="round-btn" data-mute aria-label="Sound">🔊</button>
   </header>
 
   <div class="blocks-wrap"><canvas id="room"></canvas></div>
-  <div class="block-tray" id="tray"></div>
+  <div class="build-tray">
+    <div class="tray-row" id="trayColors"></div>
+    <div class="block-tray" id="trayPieces"></div>
+  </div>
 
   <script src="js/common.js"></script>
-  <script src="js/vendor/matter.min.js"></script>
   <script src="js/blocks.js"></script>
 </body>
 </html>

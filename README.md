@@ -9,7 +9,7 @@ No reading needed: big buttons, pictures, sounds, and a friendly voice that talk
 | 🎨 **Coloring** | Tap to fill 8 pictures (house, fish, flower, car, cat, butterfly, rocket, ice cream). Says the color name |
 | 🧠 **Quiz** | 6 topics: Colors, Shapes, Counting (1–6), Animals & sounds, ABC letters, Big & Small. 5 stars per round |
 | 🧱 **Tower** | Tap to drop smiley blocks from a crane. Counts out loud. Sky turns to space as the tower grows. 💥 knock it down! |
-| 🪵 **Blocks** | Free building with wooden blocks (cube, brick, plank, pillar, triangle, half-circle, ball, arch). Drag from the tray, double-tap to turn, drag to 🗑️ to remove. Real gravity (🍎) or floating mode (🎈), wood or painted (🌈) |
+| 🏰 **Build** | Snap-together toy blocks: plain, window, door and smiley cubes plus roofs, palace domes, castle tops and flags. Blocks snap to a grid and connect sideways. Tap a block to change its face; ✨ shows an example house, palace or castle |
 | 🃏 **Memory** | Flip cards to find pairs. Easy (6), Medium (8), Hard (12 cards) |
 | 🎈 **Balloons** | Pop floating balloons. Learn colors, numbers, or letters (voice says each one) |
 | 🎹 **Music** | 8 rainbow animal keys, 3 instruments, and "follow the star" songs (Twinkle Twinkle, Mary Had a Little Lamb, Row Your Boat) |
@@ -64,7 +64,6 @@ memory.html  balloons.html  music.html  shapes.html
 css/style.css       All styles
 js/common.js        Shared sounds, voice, confetti, shapes
 js/<mode>.js        One script per game
-js/vendor/          Matter.js physics engine (MIT) used by Blocks
 sw.js, manifest.webmanifest, icons/   Offline + install support
 ```
 
