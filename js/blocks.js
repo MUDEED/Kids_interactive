@@ -99,7 +99,8 @@
     cv.width = Math.round(W * dpr);
     cv.height = Math.round(H * dpr);
     const grass = Kid.clamp(H * 0.09, 24, 56);
-    C = Math.floor(Kid.clamp(Math.min(W / 7, (H - grass - 30) / 6), 40, 96));
+    // Small enough for tall buildings: about 10 floors fit on screen
+    C = Math.floor(Kid.clamp(Math.min(W / 9, (H - grass - 24) / 10), 34, 80));
     cols = Math.max(3, Math.floor((W - 16) / C));
     rows = Math.max(3, Math.floor((H - grass - 20) / C));
     ox = Math.round((W - cols * C) / 2);
