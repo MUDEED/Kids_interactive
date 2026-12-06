@@ -10,6 +10,7 @@ No reading needed: big buttons, pictures, sounds, and a friendly voice that talk
 | 🧠 **Quiz** | 6 topics: Colors, Shapes, Counting (1–6), Animals & sounds, ABC letters, Big & Small. 5 stars per round |
 | 🧱 **Tower** | Tap to drop smiley blocks from a crane. Counts out loud. Sky turns to space as the tower grows. 💥 knock it down! |
 | 🏰 **Build** | Snap-together toy blocks: plain, window, door and smiley cubes plus roofs, palace domes, castle tops and flags. Drag pieces up from the tray (tapping the tray never drops a piece onto your building). Blocks snap to a grid and connect sideways. Tap a block to pick it, then ↻ to turn it (or 🔄, mouse wheel / R while dragging); tap it again to change its face. ✨ shows an example house, palace or castle |
+| 💥 **Smash** | A pretend old-school computer desktop (notes, calculator, paint app, pop-up message, taskbar) to wreck with silly tools: 🔨 hammer cracks, 🎨 paint splats, 🖍️ crayon, 🦖 chomp bites, ⭐ stickers, 💥 boom. 🧹 fixes it like new |
 | 🃏 **Memory** | Flip cards to find pairs. Easy (6), Medium (8), Hard (12 cards) |
 | 🎈 **Balloons** | Pop floating balloons. Learn colors, numbers, or letters (voice says each one) |
 | 🎹 **Music** | 8 rainbow animal keys, 3 instruments, and "follow the star" songs (Twinkle Twinkle, Mary Had a Little Lamb, Row Your Boat) |
@@ -21,6 +22,7 @@ No reading needed: big buttons, pictures, sounds, and a friendly voice that talk
 - All sounds are generated in the browser; the voice uses the device's built-in speech
 - Can be **installed like an app** ("Add to Home Screen") and works **offline** after the first visit
 - 🔊 / 🔇 button to turn sound off
+- Big buttons with space from the screen edges (easy with fingers or a tablet pen)
 - Big, easy-to-see mouse/pen cursors; Draw shows a live brush preview and uses pen pressure
 
 ## Run it on your computer
@@ -61,6 +63,7 @@ It opens full-screen without the browser bar, which is great for little ones.
 index.html          Home menu
 draw.html  color.html  quiz.html  tower.html
 memory.html  balloons.html  music.html  shapes.html
+blocks.html  smash.html
 css/style.css       All styles
 js/common.js        Shared sounds, voice, confetti, shapes
 js/<mode>.js        One script per game
