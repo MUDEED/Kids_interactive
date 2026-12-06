@@ -675,4 +675,11 @@ body.blocks { background: #e9f6ff; }
   cursor: var(--cur-grab);
 }
 .block-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.15); cursor: var(--cur-grabbing); }
+.block-btn.nudge { animation: nudge 0.6s; }
+@keyframes nudge {
+  0%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-16px); }
+  55% { transform: translateY(0); }
+  75% { transform: translateY(-6px); }
+}
 .block-btn canvas { width: 100%; height: 100%; display: block; pointer-events: none; }

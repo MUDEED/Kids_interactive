@@ -29,6 +29,7 @@
   let W = 0, H = 0, dpr = 1, C = 64, cols = 8, rows = 6, ox = 0, groundY = 0;
   const grid = new Map();
   let drag = null;
+  let selected = null; // the block showing the turn button
   let time = 0;
   let building = [];
   const poofs = [];
@@ -420,7 +421,7 @@
       for (let c = 0; c < cols; c++) {
         const p = at(c, r);
         if (!p) continue;
-        const still = (q) => q && q.type === 'roof' && Math.abs(q.dx) < 0.5 && Math.abs(q.dy) < 0.5;
+        const still = (q) => q && q.type === 'roof' && !q.rot && !q.spin && Math.abs(q.dx) < 0.5 && Math.abs(q.dy) < 0.5;
         if (p.type === 'roof' && still(p)) {
           if (still(at(c - 1, r))) continue; // drawn as part of the run to its left
           let n = 1;
@@ -430,11 +431,39 @@
         }
         const sq = p.sq || 0;
         ctx.save();
-        ctx.translate(cellX(c) + p.dx + C / 2, cellY(r) + p.dy + C);
+        ctx.translate(cellX(c) + p.dx + C / 2, cellY(r) + p.dy + C / 2);
+        ctx.rotate(((p.rot || 0) - (p.spin || 0)) * Math.PI / 2);
         ctx.scale(1 + sq * 0.1, 1 - sq * 0.12);
-        drawPiece(ctx, p, -C / 2, -C, C, time);
+        drawPiece(ctx, p, -C / 2, -C / 2, C, time);
         ctx.restore();
       }
+    }
+
+    // selected block: outline + big turn button
+    if (selected && grid.get(key(selected.c, selected.r)) === selected && !drag) {
+      const x = cellX(selected.c), y = cellY(selected.r);
+      ctx.setLineDash([9, 6]);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#ffd60a';
+      rr(ctx, x - 3, y - 3, C + 6, C + 6, 10);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const h = handlePos();
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = 'rgba(0,0,0,.25)';
+      ctx.shadowOffsetY = 4;
+      ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#ff8c1a';
+      ctx.stroke();
+      // curved arrow
+      ctx.lineWidth = h.r * 0.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(h.x, h.y, h.r * 0.5, -Math.PI * 0.9, Math.PI * 0.6); ctx.stroke();
+      const ax = h.x + Math.cos(Math.PI * 0.6) * h.r * 0.5, ay = h.y + Math.sin(Math.PI * 0.6) * h.r * 0.5;
+      ctx.fillStyle = '#ff8c1a';
+      ctx.beginPath(); ctx.moveTo(ax - h.r * 0.32, ay - h.r * 0.05); ctx.lineTo(ax + h.r * 0.12, ay - h.r * 0.3); ctx.lineTo(ax + h.r * 0.1, ay + h.r * 0.22); ctx.closePath(); ctx.fill();
     }
 
     // dragged piece + where it will land
@@ -454,6 +483,7 @@
       ctx.shadowBlur = 16;
       ctx.shadowOffsetY = 10;
       ctx.translate(drag.x, drag.y);
+      ctx.rotate(((drag.piece.rot || 0) - (drag.piece.spin || 0)) * Math.PI / 2);
       ctx.scale(1.1, 1.1);
       drawPiece(ctx, drag.piece, -C / 2, -C / 2, C, time);
       ctx.restore();
@@ -508,14 +538,16 @@
       }
       if (p.dx) { p.dx += (0 - p.dx) * Math.min(1, dt * 14); if (Math.abs(p.dx) < 0.5) p.dx = 0; }
       if (p.sq > 0) p.sq = Math.max(0, p.sq - dt * 6);
+      if (p.spin > 0) p.spin = Math.max(0, p.spin - dt * 6);
     });
+    if (drag && drag.piece.spin > 0) drag.piece.spin = Math.max(0, drag.piece.spin - dt * 6);
     draw(dt);
     requestAnimationFrame(frame);
   }
 
   /* ---------- Placing ---------- */
   function newPiece(def, col) {
-    return { type: def.type, deco: def.deco || 'plain', color: col, dx: 0, dy: 0, vy: 0, sq: 0 };
+    return { type: def.type, deco: def.deco || 'plain', color: col, dx: 0, dy: 0, vy: 0, sq: 0, rot: 0, spin: 0 };
   }
 
   function placeAt(p, c, r, fromX, fromY) {
@@ -525,17 +557,23 @@
     else { p.dx = fromX - C / 2 - cellX(c); p.dy = fromY - C / 2 - cellY(r); }
   }
 
-  // Tap on the tray: put the piece on the lowest free spot near the middle
-  function autoPlace(p) {
-    const mid = (cols - 1) / 2;
-    const order = [...Array(cols).keys()].sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
-    let best = null;
-    order.forEach((c) => {
-      let r = 0;
-      while (r < rows && at(c, r)) r++;
-      if (r < rows && (!best || r < best.r)) best = { c, r };
-    });
-    if (best) placeAt(p, best.c, best.r);
+  // Turn a block a quarter turn (clockwise)
+  function turn(p) {
+    if (!p) return;
+    p.rot = ((p.rot || 0) + 1) % 4;
+    p.spin = 1; // animates from the old angle
+    Kid.tone(700, 0.08, 'triangle', 0.15, 0, 1000);
+  }
+  function handlePos() {
+    const r = Kid.clamp(C * 0.36, 22, 30);
+    let x = cellX(selected.c) + C + r * 0.3, y = cellY(selected.r) - r * 0.3;
+    if (x + r > W - 4) x = cellX(selected.c) - r * 0.3;
+    return { x, y: Math.max(y, r + 4), r };
+  }
+  function onHandle(pt) {
+    if (!selected || grid.get(key(selected.c, selected.r)) !== selected) return false;
+    const h = handlePos();
+    return Math.hypot(pt.x - h.x, pt.y - h.y) < h.r + 8;
   }
 
   function say(p) {
@@ -552,9 +590,10 @@
     if (drag) return;
     e.preventDefault();
     const pt = point(e);
+    if (onHandle(pt)) { turn(selected); return; }
     const c = Math.floor((pt.x - ox) / C), r = Math.floor((groundY - pt.y) / C);
     const p = at(c, r);
-    if (!p || building.length) return;
+    if (!p || building.length) { selected = null; return; }
     cv.setPointerCapture(e.pointerId);
     take(p);
     drag = { id: e.pointerId, piece: p, x: pt.x, y: pt.y, start: pt, moved: false, origin: { c, r } };
@@ -571,7 +610,8 @@
     }
     if (e.target === cv && e.pointerType !== 'touch') {
       const pt = point(e);
-      cv.style.cursor = at(Math.floor((pt.x - ox) / C), Math.floor((groundY - pt.y) / C)) ? 'var(--cur-grab)' : 'var(--cur)';
+      cv.style.cursor = onHandle(pt) ? 'var(--cur-tap)'
+        : at(Math.floor((pt.x - ox) / C), Math.floor((groundY - pt.y) / C)) ? 'var(--cur-grab)' : 'var(--cur)';
     }
   });
 
@@ -584,27 +624,39 @@
 
     if (!d.moved) {
       if (d.origin) {
-        // Tap on a block: change its face, or repaint a topper
         put(p, d.origin.c, d.origin.r);
-        if (p.type === 'cube') p.deco = DECOS[(DECOS.indexOf(p.deco) + 1) % DECOS.length];
-        else {
-          const i = COLORS.findIndex((x) => x.hex === p.color);
-          p.color = p.color === color ? COLORS[(i + 1) % COLORS.length].hex : color;
+        if (selected !== p) {
+          // First tap: pick this block (shows the turn button)
+          selected = p;
+          p.sq = 0.6;
+          Kid.sfx.tap();
+        } else {
+          // Tap again: change its face, or repaint a topper
+          if (p.type === 'cube') p.deco = DECOS[(DECOS.indexOf(p.deco) + 1) % DECOS.length];
+          else {
+            const i = COLORS.findIndex((x) => x.hex === p.color);
+            p.color = p.color === color ? COLORS[(i + 1) % COLORS.length].hex : color;
+          }
+          p.sq = 1;
+          Kid.sfx.pop();
+          say(p);
         }
-        p.sq = 1;
-        Kid.sfx.pop();
-        say(p);
       } else {
-        autoPlace(p);
-        if (p.type !== 'cube') say(p);
+        // A tap on the tray adds nothing (so it can't spoil a building): show how instead
+        d.btn.classList.remove('nudge');
+        void d.btn.offsetWidth;
+        d.btn.classList.add('nudge');
+        Kid.say('Drag me up!');
       }
     } else if (inTrash(d) || !inside) {
+      if (selected === p) selected = null;
       poof(d.x, d.y);
       Kid.sfx.whoosh();
     } else {
       const tg = target(d.x, d.y, p.type);
       if (tg) {
         placeAt(p, tg.c, tg.r, d.x, d.y);
+        selected = p;
         if (p.type !== 'cube') say(p);
       } else if (d.origin) {
         put(p, d.origin.c, d.origin.r);
@@ -642,7 +694,7 @@
         e.preventDefault();
         b.setPointerCapture(e.pointerId);
         const pt = point(e);
-        drag = { id: e.pointerId, piece: newPiece(def, color), x: pt.x, y: pt.y, start: pt, moved: false, origin: null };
+        drag = { id: e.pointerId, piece: newPiece(def, color), x: pt.x, y: pt.y, start: pt, moved: false, origin: null, btn: b };
         Kid.tone(650, 0.05, 'triangle', 0.12);
       });
       pieceRow.appendChild(b);
@@ -687,6 +739,7 @@
     if (building.length) return;
     const idea = IDEAS[ideaIndex++ % IDEAS.length];
     grid.clear();
+    selected = null;
     const mid = Math.floor(cols / 2);
     const wall = Kid.pick(COLORS.slice(0, 7)).hex;
     let top = Kid.pick(COLORS.filter((c) => c.hex !== wall && c.name !== 'white')).hex;
@@ -707,10 +760,37 @@
   }
 
   document.getElementById('example').onclick = showIdea;
+  document.getElementById('rotate').onclick = () => {
+    if (drag) turn(drag.piece);
+    else if (selected && grid.get(key(selected.c, selected.r)) === selected) turn(selected);
+    else Kid.say('Tap a block first!');
+  };
+  // Mouse wheel or R key turns the block you are holding (or the picked one)
+  cv.addEventListener('wheel', (e) => {
+    const p = drag ? drag.piece : selected;
+    if (!p) return;
+    e.preventDefault();
+    turn(p);
+  }, { passive: false });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'r' || e.key === 'R') {
+      const p = drag ? drag.piece : selected;
+      if (p) turn(p);
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && selected && !drag) {
+      if (grid.get(key(selected.c, selected.r)) === selected) {
+        take(selected);
+        poof(cellX(selected.c) + C / 2, cellY(selected.r) + C / 2);
+        selected = null;
+        Kid.sfx.whoosh();
+        settle();
+      }
+    }
+  });
   document.getElementById('clear').onclick = () => {
     if (building.length) return;
     grid.forEach((p) => poof(cellX(p.c) + C / 2, cellY(p.r) + C / 2));
     grid.clear();
+    selected = null;
     Kid.sfx.whoosh();
   };
 
