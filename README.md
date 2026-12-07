@@ -6,7 +6,7 @@ No reading needed: big buttons, pictures, sounds, and a friendly voice that talk
 | Mode | What kids do |
 |---|---|
 | 🖍️ **Draw** | Free drawing with 10 colors + rainbow brush, 3 brush sizes, eraser, emoji stamps, undo, save picture |
-| 🎨 **Coloring** | Tap to fill 8 pictures (house, fish, flower, car, cat, butterfly, rocket, ice cream). Says the color name |
+| 🎨 **Coloring** | Tap to fill 18 pictures (house, fish, flower, car, cat, butterfly, rocket, ice cream, dog, tree, boat, turtle, rainbow, bird, castle, cupcake, snowman, dinosaur). Colors sit in a panel on the right that scrolls up and down (no sideways swipes, so it never fights the phone's back gesture). Says the color name |
 | 🧠 **Quiz** | 6 topics: Colors, Shapes, Counting (1–6), Animals & sounds, ABC letters, Big & Small. 5 stars per round |
 | 🧱 **Tower** | Tap to drop smiley blocks from a crane. Counts out loud. Sky turns to space as the tower grows. 💥 knock it down! |
 | 🏰 **Build** | Snap-together toy blocks: plain, window, door and smiley cubes plus roofs, palace domes, castle tops and flags. Drag pieces up from the tray (tapping the tray never drops a piece onto your building). Blocks snap to a grid and connect sideways. Tap a block to pick it, then ↻ to turn it (or 🔄, mouse wheel / R while dragging); tap it again to change its face. ✨ shows an example house, palace or castle |

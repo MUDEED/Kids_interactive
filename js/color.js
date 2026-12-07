@@ -116,6 +116,134 @@
       <rect class="f" x="245" y="195" width="18" height="8" rx="4" transform="rotate(50 254 199)"/>
       <rect class="f" x="195" y="160" width="18" height="8" rx="4" transform="rotate(10 204 164)"/>
       ${star(60, 70, 22)}${star(345, 90, 18)}` },
+    { name: 'Dog', svg: `
+      <rect class="f" x="0" y="0" width="400" height="400"/>
+      <path class="f" d="M0 330 Q200 300 400 330 V400 H0Z"/>
+      <path class="f" d="M290 300 C340 290 350 240 335 220 C328 212 316 218 322 230 C330 250 318 275 285 280Z"/>
+      <ellipse class="f" cx="220" cy="295" rx="95" ry="55"/>
+      <rect class="f" x="140" y="315" width="30" height="55" rx="14"/><rect class="f" x="270" y="315" width="30" height="55" rx="14"/>
+      <circle class="f" cx="150" cy="190" r="78"/>
+      <path class="f" d="M85 150 C50 160 45 240 80 250 C95 230 95 180 95 160Z"/>
+      <path class="f" d="M215 150 C250 160 255 240 220 250 C205 230 205 180 205 160Z"/>
+      <ellipse class="f" cx="150" cy="225" rx="40" ry="30"/>
+      <ellipse class="k" cx="150" cy="208" rx="13" ry="9"/>
+      <path class="l" d="M150 217 V232 M132 238 Q150 252 168 238"/>
+      <circle class="k" cx="122" cy="175" r="9"/><circle class="k" cx="178" cy="175" r="9"/>
+      <path class="f" d="M140 244 Q150 275 160 244Z"/>
+      <circle class="f" cx="340" cy="60" r="32"/>` },
+    { name: 'Tree', svg: `
+      <rect class="f" x="0" y="0" width="400" height="400"/>
+      <path class="f" d="M0 340 Q200 310 400 340 V400 H0Z"/>
+      <path class="f" d="M175 345 L182 220 H218 L225 345Z"/>
+      <path class="f" d="M200 40 C120 40 80 100 95 150 C55 170 60 240 120 245 C150 265 250 265 280 245 C340 240 345 170 305 150 C320 100 280 40 200 40Z"/>
+      <circle class="f" cx="150" cy="120" r="16"/><circle class="f" cx="250" cy="110" r="16"/><circle class="f" cx="200" cy="170" r="16"/>
+      <circle class="f" cx="130" cy="200" r="16"/><circle class="f" cx="275" cy="195" r="16"/>
+      <path class="l" d="M200 300 Q180 320 185 345"/>
+      <circle class="f" cx="330" cy="330" r="16"/>
+      <path class="f" d="M40 70 a18 18 0 0 1 20-26 a24 24 0 0 1 44 4 a16 16 0 0 1 6 22z"/>` },
+    { name: 'Boat', svg: `
+      <rect class="f" x="0" y="0" width="400" height="290"/>
+      <circle class="f" cx="330" cy="70" r="36"/>
+      <path class="f" d="M30 120 a20 20 0 0 1 20-28 a28 28 0 0 1 50 4 a18 18 0 0 1 8 24z"/>
+      <path class="f" d="M195 60 V230 H90Z"/>
+      <path class="f" d="M210 40 V230 H320Z"/>
+      <rect class="f" x="196" y="35" width="12" height="205"/>
+      <path class="f" d="M208 40 L250 52 L208 64Z"/>
+      <path class="f" d="M60 240 H340 L300 300 H100Z"/>
+      <circle class="f" cx="150" cy="265" r="11"/><circle class="f" cx="200" cy="265" r="11"/><circle class="f" cx="250" cy="265" r="11"/>
+      <path class="f" d="M0 290 Q50 270 100 290 T200 290 T300 290 T400 290 V400 H0Z"/>
+      <path class="l" d="M40 340 Q60 330 80 340 M250 360 Q270 350 290 360 M150 380 Q170 370 190 380"/>` },
+    { name: 'Turtle', svg: `
+      <rect class="f" x="0" y="0" width="400" height="400"/>
+      <path class="f" d="M0 330 Q200 300 400 330 V400 H0Z"/>
+      <ellipse class="f" cx="110" cy="310" rx="22" ry="30"/><ellipse class="f" cx="270" cy="310" rx="22" ry="30"/>
+      <path class="f" d="M300 260 Q350 250 345 285 Z"/>
+      <circle class="f" cx="330" cy="225" r="38"/>
+      <circle class="k" cx="342" cy="215" r="6"/>
+      <path class="l" d="M335 240 Q348 248 358 238"/>
+      <path class="f" d="M70 280 Q80 140 200 140 Q320 140 320 280Z"/>
+      <polygon class="f" points="200,165 240,190 230,235 170,235 160,190"/>
+      <path class="f" d="M95 270 Q100 215 150 200 L170 235 L150 275Z"/>
+      <path class="f" d="M305 270 Q300 215 250 200 L230 235 L250 275Z"/>
+      <path class="f" d="M170 235 H230 L250 275 H150Z"/>
+      <rect class="f" x="60" y="270" width="270" height="22" rx="11"/>
+      <circle class="f" cx="60" cy="60" r="30"/>` },
+    { name: 'Rainbow', svg: `
+      <rect class="f" x="0" y="0" width="400" height="400"/>
+      <path class="f" d="M20 300 A180 180 0 0 1 380 300 H350 A150 150 0 0 0 50 300Z"/>
+      <path class="f" d="M50 300 A150 150 0 0 1 350 300 H320 A120 120 0 0 0 80 300Z"/>
+      <path class="f" d="M80 300 A120 120 0 0 1 320 300 H290 A90 90 0 0 0 110 300Z"/>
+      <path class="f" d="M110 300 A90 90 0 0 1 290 300 H260 A60 60 0 0 0 140 300Z"/>
+      <path class="f" d="M140 300 A60 60 0 0 1 260 300Z"/>
+      <path class="f" d="M0 320 C10 280 60 280 70 300 C90 270 140 280 135 320Z"/>
+      <path class="f" d="M265 320 C260 280 310 270 330 300 C340 280 390 280 400 320Z"/>
+      <path class="f" d="M0 320 H400 V400 H0Z"/>
+      <circle class="f" cx="345" cy="60" r="32"/>
+      ${star(60, 60, 20)}${star(200, 70, 14)}` },
+    { name: 'Bird', svg: `
+      <rect class="f" x="0" y="0" width="400" height="400"/>
+      <path class="f" d="M0 300 H400 V320 H0Z"/>
+      <path class="l" d="M180 300 V325 M220 300 V325"/>
+      <path class="f" d="M95 210 L20 185 L40 230 L20 260 Z"/>
+      <ellipse class="f" cx="190" cy="215" rx="110" ry="80"/>
+      <path class="f" d="M140 200 Q200 160 245 210 Q200 265 140 200Z"/>
+      <circle class="f" cx="270" cy="150" r="58"/>
+      <path class="f" d="M318 145 L370 160 L318 175Z"/>
+      <circle class="f" cx="285" cy="135" r="15"/><circle class="k" cx="289" cy="135" r="7"/>
+      <path class="f" d="M250 95 Q255 60 280 70 Q270 80 265 95Z"/>
+      <circle class="f" cx="60" cy="60" r="30"/>
+      <path class="f" d="M300 50 a18 18 0 0 1 20-26 a24 24 0 0 1 44 4 a16 16 0 0 1 6 22z"/>` },
+    { name: 'Castle', svg: `
+      <rect class="f" x="0" y="0" width="400" height="400"/>
+      <path class="f" d="M0 350 Q200 330 400 350 V400 H0Z"/>
+      <path class="f" d="M50 350 V140 H70 V115 H90 V140 H110 V115 H130 V140 H150 V350Z"/>
+      <path class="f" d="M250 350 V140 H270 V115 H290 V140 H310 V115 H330 V140 H350 V350Z"/>
+      <path class="f" d="M150 350 V190 H170 V170 H190 V190 H210 V170 H230 V190 H250 V350Z"/>
+      <path class="f" d="M170 350 V290 Q200 255 230 290 V350Z"/>
+      <path class="l" d="M200 270 V350"/>
+      <path class="f" d="M85 200 Q100 180 115 200 V230 H85Z"/><path class="f" d="M285 200 Q300 180 315 200 V230 H285Z"/>
+      <path class="f" d="M190 215 Q200 200 210 215 V240 H190Z"/>
+      <rect class="f" x="98" y="45" width="5" height="72"/><path class="f" d="M103 45 L140 58 L103 72Z"/>
+      <rect class="f" x="298" y="45" width="5" height="72"/><path class="f" d="M303 45 L340 58 L303 72Z"/>
+      <circle class="f" cx="200" cy="80" r="30"/>` },
+    { name: 'Cupcake', svg: `
+      <rect class="f" x="0" y="0" width="400" height="400"/>
+      <path class="f" d="M110 230 H290 L265 370 H135Z"/>
+      <path class="l" d="M150 230 L160 370 M200 230 V370 M250 230 L240 370"/>
+      <path class="f" d="M95 235 C60 225 80 180 115 185 C110 140 170 130 180 160 C185 110 250 110 250 155 C270 130 320 160 300 195 C330 205 320 245 290 235Z"/>
+      <circle class="f" cx="200" cy="95" r="26"/>
+      <path class="l" d="M205 70 Q215 45 240 40"/>
+      <rect class="f" x="140" y="190" width="18" height="8" rx="4" transform="rotate(30 149 194)"/>
+      <rect class="f" x="225" y="175" width="18" height="8" rx="4" transform="rotate(-30 234 179)"/>
+      <rect class="f" x="190" y="205" width="18" height="8" rx="4"/>
+      <rect class="f" x="260" y="205" width="18" height="8" rx="4" transform="rotate(45 269 209)"/>
+      ${star(60, 70, 22)}${star(340, 80, 18)}${star(345, 300, 16)}${star(55, 310, 14)}` },
+    { name: 'Snowman', svg: `
+      <rect class="f" x="0" y="0" width="400" height="400"/>
+      <path class="f" d="M0 330 Q200 300 400 330 V400 H0Z"/>
+      <circle class="f" cx="200" cy="290" r="80"/>
+      <circle class="f" cx="200" cy="175" r="58"/>
+      <path class="l" d="M145 175 L80 130 M255 175 L320 130 M95 140 L85 118 M305 140 L315 118"/>
+      <circle class="f" cx="200" cy="85" r="44"/>
+      <rect class="f" x="150" y="40" width="100" height="14" rx="5"/>
+      <rect class="f" x="165" y="0" width="70" height="44"/>
+      <circle class="k" cx="185" cy="78" r="6"/><circle class="k" cx="215" cy="78" r="6"/>
+      <path class="f" d="M200 90 L240 100 L200 104Z"/>
+      <path class="f" d="M150 125 H250 V145 H150Z"/>
+      <path class="f" d="M225 140 H250 V200 H225Z"/>
+      <circle class="k" cx="200" cy="170" r="6"/><circle class="k" cx="200" cy="195" r="6"/><circle class="k" cx="200" cy="270" r="7"/>
+      <circle class="f" cx="50" cy="60" r="10"/><circle class="f" cx="340" cy="50" r="10"/><circle class="f" cx="330" cy="230" r="10"/><circle class="f" cx="60" cy="250" r="10"/>` },
+    { name: 'Dinosaur', svg: `
+      <rect class="f" x="0" y="0" width="400" height="400"/>
+      <path class="f" d="M0 340 Q200 315 400 340 V400 H0Z"/>
+      <path class="f" d="M300 170 L320 140 L335 175 Z"/><path class="f" d="M250 165 L262 128 L282 165Z"/><path class="f" d="M195 175 L205 140 L225 175Z"/><path class="f" d="M140 195 L145 165 L170 190Z"/>
+      <path class="f" d="M30 300 C80 290 110 250 130 215 C160 165 260 150 300 190 C325 210 330 250 310 280 L300 345 H270 L265 300 H175 L170 345 H140 L135 300 C100 315 60 315 30 300Z"/>
+      <path class="f" d="M290 195 C300 140 330 90 365 95 C395 100 395 140 370 150 C350 158 335 175 330 215Z"/>
+      <circle class="k" cx="365" cy="115" r="6"/>
+      <path class="l" d="M375 135 Q385 135 390 128"/>
+      <ellipse class="f" cx="220" cy="255" rx="40" ry="22"/>
+      <circle class="f" cx="160" cy="240" r="10"/><circle class="f" cx="270" cy="240" r="9"/>
+      <circle class="f" cx="70" cy="70" r="32"/>` },
   ];
 
   const COLORS = [

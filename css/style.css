@@ -323,12 +323,17 @@ body.color { background: #fff1db; }
 .pic .k { fill: #2d2a32; pointer-events: none; }
 .pic-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(var(--pc, 4), 1fr);
   gap: 14px;
+  max-height: calc(100dvh - 190px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 4px 10px;
 }
-@media (max-width: 560px) { .pic-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 900px) { .pic-grid { --pc: 6; } }
+@media (max-width: 560px) { .pic-grid { --pc: 3; gap: 10px; } }
 .pic-choice {
-  width: clamp(110px, 18vw, 160px);
+  width: clamp(86px, 13vw, 140px);
   aspect-ratio: 1;
   border-radius: 20px;
   border: 4px solid #eee;
@@ -340,6 +345,31 @@ body.color { background: #fff1db; }
 .pic-choice:active { transform: translateY(4px); }
 .pic-choice svg { width: 100%; height: 100%; display: block; }
 .pic-choice .f { stroke-width: 7; }
+
+/* Colors in a side panel on the right that scrolls up and down,
+   so sideways swipes never get mixed up with the phone's back gesture */
+.color-main { flex: 1; min-height: 0; display: flex; gap: clamp(8px, 2vw, 18px); }
+.color-main .pic-wrap { flex: 1; min-width: 0; padding: 0; }
+.color-side {
+  flex: none;
+  display: grid;
+  grid-auto-rows: max-content;
+  gap: 14px;
+  justify-items: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 8px 10px 14px;
+  margin: 0 6px 0 0;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.55);
+  scrollbar-width: none;
+}
+.color-side::-webkit-scrollbar { display: none; }
+.color-side .swatch.sel { transform: scale(1.14) translateX(-3px); }
+/* wide, short screens: two columns of colors */
+@media (orientation: landscape) and (max-height: 600px) { .color-side { grid-template-columns: repeat(2, max-content); } }
 
 /* ========== Quiz ========== */
 body.quiz { background: #dcfaf6; }
