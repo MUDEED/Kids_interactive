@@ -32,6 +32,12 @@
   const rings = [];
   let calm = 0;             // seconds to ignore breaking (while a new building settles)
   let lastBuild = '';
+  // Camera: zoom in/out and slide sideways (the ground always stays at the bottom)
+  const ZOOMS = [0.6, 0.8, 1, 1.4, 2];
+  let zi = 2, zoom = 1, camX = 0, camY = 0;
+  let camMode = 'sling', camFree = 0, idle = 0;
+  let pan = null;
+  const FUSE = 3;           // seconds a bomb waits after it lands
 
   const rnd = (a, b) => a + Math.random() * (b - a);
   const blocks = () => Composite.allBodies(engine.world).filter((b) => b.plugin.mat);
@@ -184,7 +190,8 @@
     body.plugin.color = Kid.pick(BALLOON_COLORS);
     Composite.add(engine.world, body);
     Body.setVelocity(body, vel);
-    flying.push({ body, kind: ammo, t: 0, state: 'fly', r });
+    flying.push({ body, kind: ammo, t: 0, state: 'fly', r, fuse: null });
+    camMode = 'follow';
     // only keep a few old rocks around
     const rocks = flying.filter((f) => f.kind === 'rock');
     if (rocks.length > 5) removeShot(rocks[0]);
@@ -231,8 +238,15 @@
     flying.slice().forEach((f) => {
       f.t += dt;
       const b = f.body;
-      if (b.position.y > H + 300 || b.position.x < -300 || b.position.x > W + 300) { removeShot(f); return; }
-      if (f.kind === 'bomb' && f.t > 3.2) detonate(f);
+      if (b.position.y > H + 300 || b.position.x < -W * 0.5 - 300 || b.position.x > W * 1.5 + 300) { removeShot(f); return; }
+      if (f.kind === 'bomb') {
+        if (f.fuse == null && f.t > 6) { f.fuse = FUSE; f.tick = FUSE; }   // never hit anything: start anyway
+        if (f.fuse != null) {
+          f.fuse -= dt;
+          if (f.fuse < f.tick - 1 && f.fuse > 0) { f.tick -= 1; Kid.tone(900 + (FUSE - f.tick) * 200, 0.08, 'square', 0.08); }
+          if (f.fuse <= 0) { detonate(f); return; }
+        }
+      }
       if (f.kind === 'balloon') {
         if (f.state === 'fly' && f.t > 3) startInflate(f);
         if (f.state === 'grow') {
@@ -256,7 +270,7 @@
       [[a, b], [b, a]].forEach(([p, o]) => {
         const f = flying.find((x) => x.body === p);
         if (!f) return;
-        if (f.kind === 'bomb' && f.t > 0.1 && v > 1.5) setTimeout(() => flying.includes(f) && detonate(f), 0);
+        if (f.kind === 'bomb' && f.fuse == null && f.t > 0.05) { f.fuse = FUSE; f.tick = FUSE; Kid.tone(900, 0.08, 'square', 0.08); }
         if (f.kind === 'balloon' && f.state === 'fly' && f.t > 0.1) startInflate(f);
         if (f.kind === 'rock' && v > 3) { Kid.sfx.thud(); }
       });
@@ -294,23 +308,25 @@
   }
 
   function drawScene() {
-    const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+    const x0 = camX - 20, x1 = camX + W / zoom + 20, y0 = camY - 20;
+    const sky = ctx.createLinearGradient(0, Math.min(0, y0), 0, groundY);
     sky.addColorStop(0, '#7ccfff');
     sky.addColorStop(1, '#e3f6ff');
     ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(x0, y0, x1 - x0, H - y0 + 20);
     ctx.fillStyle = '#ffe14d';
     ctx.beginPath(); ctx.arc(W * 0.12, H * 0.15, S * 1.3, 0, Math.PI * 2); ctx.fill();
     // hills
     ctx.fillStyle = '#a9e28c';
-    ctx.beginPath(); ctx.moveTo(0, groundY);
-    for (let x = 0; x <= W; x += 20) ctx.lineTo(x, groundY - S * 2.2 - Math.sin(x / (W * 0.18)) * S * 1.4);
-    ctx.lineTo(W, groundY); ctx.fill();
+    const hx0 = Math.floor(x0 / 20) * 20;
+    ctx.beginPath(); ctx.moveTo(hx0, groundY);
+    for (let x = hx0; x <= x1 + 20; x += 20) ctx.lineTo(x, groundY - S * 2.2 - Math.sin(x / (W * 0.18)) * S * 1.4);
+    ctx.lineTo(x1 + 20, groundY); ctx.fill();
     // ground
     ctx.fillStyle = '#6cc644';
-    ctx.fillRect(0, groundY, W, H - groundY);
+    ctx.fillRect(x0, groundY, x1 - x0, H - groundY + 20);
     ctx.fillStyle = '#9b6b3d';
-    ctx.fillRect(0, groundY + Math.min(14, (H - groundY) * 0.35), W, H);
+    ctx.fillRect(x0, groundY + Math.min(14, (H - groundY) * 0.35), x1 - x0, H);
   }
 
   function drawSling(back) {
@@ -473,13 +489,47 @@
     }
   }
 
+  function updateCamera(dt) {
+    zoom += (ZOOMS[zi] - zoom) * (1 - Math.exp(-dt * 8));
+    const vw = W / zoom, vh = H / zoom;
+    camY = H - vh;
+    const s = sling();
+    const latest = flying[flying.length - 1];
+    if (aim) camMode = 'sling';
+    if (flying.length || !loaded) idle = 0; else idle += dt;
+    if (camMode === 'follow' && !latest && idle > 1.5) camMode = 'sling';
+    if (camMode === 'free' && !pan && idle > 6) camMode = 'sling';
+    let target = camX;
+    if (camMode === 'sling') target = s.x - S * 2.5;
+    else if (camMode === 'follow' && latest) target = latest.body.position.x - vw * 0.45;
+    else if (camMode === 'free') target = camFree;
+    target = vw >= W ? (W - vw) / 2 : Kid.clamp(target, 0, W - vw);
+    if (camMode === 'free') camX = target;
+    else camX += (target - camX) * (1 - Math.exp(-dt * (camMode === 'follow' ? 6 : 3)));
+  }
+
   function draw(dt) {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    updateCamera(dt);
+    ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, -camX * zoom * dpr, -camY * zoom * dpr);
     drawScene();
     drawSling(true);
     blocks().forEach(drawBlock);
     const t = performance.now() / 1000;
-    flying.forEach((f) => drawAmmo(f.kind, f.body.position.x, f.body.position.y, f.kind === 'balloon' ? f.r : f.r, f.body.angle, f.body.plugin.color, t));
+    flying.forEach((f) => {
+      drawAmmo(f.kind, f.body.position.x, f.body.position.y, f.r, f.body.angle, f.body.plugin.color, t * (f.fuse != null ? 2.5 : 1));
+      if (f.kind === 'bomb' && f.fuse != null) {
+        // big countdown bubble: 3, 2, 1
+        const x = f.body.position.x, y = f.body.position.y - f.r * 2.6;
+        const pulse = 1 + 0.15 * Math.max(0, (f.fuse % 1) - 0.7) / 0.3;
+        ctx.fillStyle = f.fuse < 1 ? '#ff3b3b' : '#fff';
+        ctx.beginPath(); ctx.arc(x, y, S * 0.6 * pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#2d2a32'; ctx.stroke();
+        ctx.fillStyle = f.fuse < 1 ? '#fff' : '#2d2a32';
+        ctx.font = `800 ${S * 0.8 * pulse}px system-ui, sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(Math.ceil(f.fuse)), x, y + 1);
+      }
+    });
     drawSling(false);
     drawAimLine();
     drawParts(dt);
@@ -507,7 +557,7 @@
     if (!loaded) { reloadIn -= dt; if (reloadIn <= 0) loaded = true; }
     updateShots(dt);
     if (flying.length || rings.length) { wakeTimer -= dt; if (wakeTimer <= 0) { wakeAll(); wakeTimer = 0.2; } }
-    blocks().forEach((b) => { if (b.position.y > H + 300 || b.position.x < -400 || b.position.x > W + 400) Composite.remove(engine.world, b); });
+    blocks().forEach((b) => { if (b.position.y > H + 300 || b.position.x < -W * 0.5 - 300 || b.position.x > W * 1.5 + 300) Composite.remove(engine.world, b); });
     draw(dt);
     requestAnimationFrame(frame);
   }
@@ -515,29 +565,37 @@
   /* ---------- Input ---------- */
   function point(e) {
     const r = cv.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+    return { x: camX + (e.clientX - r.left) / zoom, y: camY + (e.clientY - r.top) / zoom };
   }
   let aimId = null;
   cv.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     const p = point(e);
     const s = sling();
-    if (loaded && aimId === null && Math.hypot(p.x - s.ax, p.y - s.ay) < S * 2.6) {
+    const grabR = S * 2.6 / Math.min(zoom, 1);
+    if (loaded && aimId === null && Math.hypot(p.x - s.ax, p.y - s.ay) < grabR) {
       cv.setPointerCapture(e.pointerId);
       aimId = e.pointerId;
       aim = { x: s.ax, y: s.ay };
       Kid.tone(400, 0.1, 'triangle', 0.08, 0, 300);
       return;
     }
-    // Tap while flying: bombs go boom, balloons start to blow up
-    const active = flying.filter((f) => (f.kind === 'bomb') || (f.kind === 'balloon' && f.state === 'fly'));
-    if (active.length) {
-      const f = active[active.length - 1];
-      if (f.kind === 'bomb') detonate(f); else startInflate(f);
+    // Tap while a balloon flies: it starts to blow up
+    const active = flying.filter((f) => f.kind === 'balloon' && f.state === 'fly');
+    if (active.length) { startInflate(active[active.length - 1]); return; }
+    // Otherwise drag to look around (when zoomed in)
+    if (pan === null) {
+      cv.setPointerCapture(e.pointerId);
+      pan = { id: e.pointerId, sx: e.clientX, cam: camX };
     }
   });
   cv.addEventListener('pointermove', (e) => {
     const p = point(e);
+    if (pan && e.pointerId === pan.id) {
+      if (Math.abs(e.clientX - pan.sx) > 6) { camMode = 'free'; idle = 0; }
+      camFree = pan.cam - (e.clientX - pan.sx) / zoom;
+      return;
+    }
     if (e.pointerId === aimId) {
       const s = sling();
       const d = Vector.sub(p, { x: s.ax, y: s.ay });
@@ -548,10 +606,11 @@
     }
     if (e.pointerType !== 'touch') {
       const s = sling();
-      cv.style.cursor = loaded && Math.hypot(p.x - s.ax, p.y - s.ay) < S * 2.6 ? 'var(--cur-grab)' : 'var(--cur)';
+      cv.style.cursor = loaded && Math.hypot(p.x - s.ax, p.y - s.ay) < S * 2.6 / Math.min(zoom, 1) ? 'var(--cur-grab)' : 'var(--cur)';
     }
   });
   function release(e) {
+    if (pan && e.pointerId === pan.id) { pan = null; return; }
     if (e.pointerId !== aimId) return;
     aimId = null;
     const s = sling();
@@ -575,8 +634,27 @@
     };
     ammoEl.appendChild(b);
   });
+  const zIn = document.getElementById('zoomIn'), zOut = document.getElementById('zoomOut');
+  function setZoom(i) {
+    zi = Kid.clamp(i, 0, ZOOMS.length - 1);
+    zIn.disabled = zi === ZOOMS.length - 1;
+    zOut.disabled = zi === 0;
+    Kid.tone(zi * 120 + 400, 0.1, 'triangle', 0.08);
+  }
+  zIn.onclick = () => setZoom(zi + 1);
+  zOut.onclick = () => setZoom(zi - 1);
+  let wheelAt = 0;
+  cv.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const now = performance.now();
+    if (now - wheelAt < 200) return;
+    wheelAt = now;
+    setZoom(zi + (e.deltaY < 0 ? 1 : -1));
+  }, { passive: false });
+
   document.getElementById('newBuilding').onclick = () => {
     build();
+    camMode = 'sling';
     Kid.sfx.whoosh();
     Kid.say('A new building!');
   };

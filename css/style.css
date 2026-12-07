@@ -798,3 +798,4 @@ body.launch { background: #d4f1ff; }
   .seg .round-btn { width: 48px; height: 48px; font-size: 22px; }
   .seg { gap: 6px; }
 }
+.round-btn:disabled { opacity: 0.35; box-shadow: none; }
