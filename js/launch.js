@@ -77,7 +77,8 @@
     const fork = groundY - S * 3.4;
     return { x, base: groundY, fork, ax: x, ay: fork - S * 0.2 };
   };
-  const maxPull = () => S * 5;
+  // On narrow phones the slingshot sits close to the screen edge, so a full pull must fit there
+  const maxPull = () => Math.min(S * 5, Math.max(S * 2.5, sling().x * 1.2));
   // a full pull at 45° flies about 1.7 screens: lots of room to aim short or long
   const power = () => Math.sqrt(W * 1.7 * G) / maxPull();
 
@@ -611,7 +612,7 @@
   function drawAimLine() {
     if (!aim) return;
     const s = sling();
-    const v = { x: (s.ax - aim.x) * power(), y: (s.ay - aim.y) * power() };
+    const v = { x: aim.pull.x * power(), y: aim.pull.y * power() };
     let x = aim.x, y = aim.y, vx = v.x, vy = v.y;
     ctx.fillStyle = 'rgba(255,255,255,.9)';
     for (let i = 0; i < 40; i++) {
@@ -738,7 +739,7 @@
     if (loaded && aimId === null && Math.hypot(p.x - s.ax, p.y - s.ay) < grabR) {
       cv.setPointerCapture(e.pointerId);
       aimId = e.pointerId;
-      aim = { x: s.ax, y: s.ay };
+      aim = { x: s.ax, y: s.ay, pull: { x: 0, y: 0 } };
       Kid.tone(400, 0.1, 'triangle', 0.08, 0, 300);
       return;
     }
@@ -767,7 +768,11 @@
       const d = Vector.sub(p, { x: s.ax, y: s.ay });
       const len = Vector.magnitude(d);
       const k = len > maxPull() ? maxPull() / len : 1;
-      aim = { x: Math.max(S * 0.7, s.ax + d.x * k), y: Math.min(s.ay + d.y * k, groundY - S * 0.6) };
+      // the power comes from the full pull, even when the finger goes below the ground or off the edge
+      aim = {
+        x: Math.max(S * 0.7, s.ax + d.x * k), y: Math.min(s.ay + d.y * k, groundY - S * 0.6),
+        pull: { x: -d.x * k, y: -d.y * k },
+      };
       return;
     }
     if (e.pointerType !== 'touch') {
@@ -780,8 +785,8 @@
     if (e.pointerId !== aimId) return;
     aimId = null;
     const s = sling();
-    const pull = Math.hypot(aim.x - s.ax, aim.y - s.ay);
-    if (pull > S * 0.7) launch({ ...aim }, { x: (s.ax - aim.x) * power(), y: (s.ay - aim.y) * power() });
+    const pull = Math.hypot(aim.pull.x, aim.pull.y);
+    if (pull > S * 0.7) launch({ x: aim.x, y: aim.y }, { x: aim.pull.x * power(), y: aim.pull.y * power() });
     aim = null;
   }
   cv.addEventListener('pointerup', release);
