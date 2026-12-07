@@ -5,11 +5,17 @@
     ['🐶', 'dog'], ['🐱', 'cat'], ['🦁', 'lion'], ['🐼', 'panda'], ['🐸', 'frog'], ['🐵', 'monkey'],
     ['🦄', 'unicorn'], ['🦊', 'fox'], ['🐰', 'bunny'], ['🐻', 'bear'], ['🐷', 'pig'], ['🐥', 'chick'],
     ['🐙', 'octopus'], ['🦉', 'owl'], ['🐢', 'turtle'], ['🦋', 'butterfly'], ['🍎', 'apple'], ['🚗', 'car'],
+    ['🐮', 'cow'], ['🐔', 'chicken'], ['🐧', 'penguin'], ['🐘', 'elephant'], ['🦒', 'giraffe'], ['🦓', 'zebra'],
+    ['🐬', 'dolphin'], ['🐳', 'whale'], ['🦀', 'crab'], ['🐝', 'bee'], ['🐞', 'ladybug'], ['🐌', 'snail'],
+    ['🍌', 'banana'], ['🍓', 'strawberry'], ['🍉', 'watermelon'], ['🍇', 'grapes'], ['🥕', 'carrot'], ['🍦', 'ice cream'],
+    ['🚀', 'rocket'], ['🚂', 'train'], ['✈️', 'airplane'], ['🚲', 'bike'], ['⚽', 'ball'], ['🌈', 'rainbow'],
+    ['⭐', 'star'], ['🌻', 'sunflower'],
   ];
   const LEVELS = [
     { pairs: 3, cols: 3, rows: 2, emoji: '🐣', label: 'Easy', bg: '#2ecc40' },
     { pairs: 4, cols: 4, rows: 2, emoji: '🐥', label: 'Medium', bg: '#ff9f1c' },
     { pairs: 6, cols: 4, rows: 3, emoji: '🦁', label: 'Hard', bg: '#f15bb5' },
+    { pairs: 32, cols: 8, rows: 8, emoji: '🤯', label: 'Super hard', bg: '#5b5fd6' },
   ];
 
   const main = document.getElementById('main');
@@ -34,15 +40,22 @@
 
   function layout() {
     if (!grid || !level) return;
-    // Portrait screens: swap columns and rows so cards stay big
-    const portrait = main.clientHeight > main.clientWidth * 1.15;
-    const cols = portrait ? level.rows : level.cols;
-    const rows = portrait ? level.cols : level.rows;
-    const gap = 12;
-    const cs = Math.floor(Math.min(
-      (main.clientWidth - 24 - gap * (cols - 1)) / cols,
-      (main.clientHeight - 24 - gap * (rows - 1)) / rows,
-      190));
+    // Try every grid shape that fits the cards and keep the one with the biggest cards
+    const n = level.pairs * 2;
+    const gap = n > 24 ? 6 : 12;
+    const fit = (c) => {
+      const r = Math.ceil(n / c);
+      return Math.floor(Math.min(
+        (main.clientWidth - 24 - gap * (c - 1)) / c,
+        (main.clientHeight - 24 - gap * (r - 1)) / r,
+        190));
+    };
+    let cols = level.cols, cs = fit(cols);
+    for (let c = 2; c <= n; c++) {
+      if (n % c) continue;
+      const v = fit(c);
+      if (v > cs) { cs = v; cols = c; }
+    }
     grid.style.gridTemplateColumns = `repeat(${cols}, ${cs}px)`;
     grid.style.setProperty('--cs', cs + 'px');
     grid.style.setProperty('--gap', gap + 'px');

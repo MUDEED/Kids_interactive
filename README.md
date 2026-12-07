@@ -12,7 +12,7 @@ No reading needed: big buttons, pictures, sounds, and a friendly voice that talk
 | 🏰 **Build** | Snap-together toy blocks: plain, window, door and smiley cubes plus roofs, palace domes, castle tops and flags. Drag pieces up from the tray (tapping the tray never drops a piece onto your building). Blocks snap to a grid and connect sideways. Tap a block to pick it, then ↻ to turn it (or 🔄, mouse wheel / R while dragging); tap it again to change its face. ✨ shows an example house, palace or castle |
 | 💥 **Smash** | A pretend old-school computer desktop (notes, calculator, paint app, pop-up message, taskbar) to wreck with silly tools: 🔨 hammer cracks, 🎨 paint splats, 🖍️ crayon, 🦖 chomp bites, ⭐ stickers, 💥 boom, and 💦 wash to scrub the mess away with water. 🧹 fixes it like new |
 | 🎯 **Launch** | A random block building (wood, stone and glass) on every visit. Pull back the slingshot and let go to fling a 🪨 rock, 💣 bomb (tap to explode early) or 🎈 balloon that blows up big and pops. Real physics: blocks tumble, fall and break, explosions push everything away. No score: 🔄 makes a new building |
-| 🃏 **Memory** | Flip cards to find pairs. Easy (6), Medium (8), Hard (12 cards) |
+| 🃏 **Memory** | Flip cards to find pairs. Easy (6), Medium (8), Hard (12) and Super hard (64 cards) |
 | 🎈 **Balloons** | Pop floating balloons. Learn colors, numbers, or letters (voice says each one) |
 | 🎹 **Music** | 8 rainbow animal keys, 3 instruments, and "follow the star" songs (Twinkle Twinkle, Mary Had a Little Lamb, Row Your Boat) |
 | 🔷 **Shapes** | Drag shapes into their matching outlines |

@@ -488,16 +488,16 @@ body.memory { background: #efe3ff; }
 .mcard .face {
   position: absolute;
   inset: 0;
-  border-radius: 22px;
+  border-radius: min(22px, calc(var(--cs, 120px) * 0.2));
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   display: grid;
   place-items: center;
-  box-shadow: 0 6px 0 rgba(0,0,0,.15);
+  box-shadow: 0 min(6px, calc(var(--cs, 120px) * 0.06)) 0 rgba(0,0,0,.15);
 }
 .mcard .back {
   background: repeating-linear-gradient(45deg, #9b5de5 0 14px, #b07cf0 14px 28px);
-  border: 5px solid #fff;
+  border: min(5px, calc(var(--cs, 120px) * 0.06)) solid #fff;
   color: #fff;
   font-size: calc(var(--cs, 120px) * 0.4);
   font-weight: 800;
@@ -506,7 +506,7 @@ body.memory { background: #efe3ff; }
   background: #fff;
   transform: rotateY(180deg);
   font-size: calc(var(--cs, 120px) * 0.62);
-  border: 5px solid #ffd60a;
+  border: min(5px, calc(var(--cs, 120px) * 0.06)) solid #ffd60a;
 }
 .mcard.done .front { border-color: #2ecc40; animation: bounce 0.6s; }
 
