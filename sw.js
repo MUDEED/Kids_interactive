@@ -1,5 +1,5 @@
 /* Offline support: try the network first, fall back to the saved copy. */
-const CACHE = 'kids-play-v11';
+const CACHE = 'kids-play-v12';
 const FILES = [
   './', 'index.html', 'draw.html', 'color.html', 'quiz.html', 'tower.html', 'memory.html',
   'balloons.html', 'music.html', 'shapes.html', 'css/style.css', 'js/common.js', 'js/draw.js',

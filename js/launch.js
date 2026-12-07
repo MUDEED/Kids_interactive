@@ -18,7 +18,22 @@
     { id: 'rock', e: '🪨', name: 'Rock' },
     { id: 'bomb', e: '💣', name: 'Bomb' },
     { id: 'balloon', e: '🎈', name: 'Balloon' },
+    { id: 'bouncy', e: '🏀', name: 'Bouncy' },
+    { id: 'melon', e: '🍉', name: 'Melon' },
+    { id: 'triple', e: '✨', name: 'Triple' },
+    { id: 'bowling', e: '🎳', name: 'Bowling' },
   ];
+  // size (x S) and physics for each kind of shot
+  const SHOT = {
+    rock: { r: 0.6, density: 0.012, restitution: 0.25 },
+    bomb: { r: 0.55, density: 0.006, restitution: 0.25 },
+    balloon: { r: 0.55, density: 0.002, restitution: 0.5 },
+    bouncy: { r: 0.55, density: 0.004, restitution: 0.95, friction: 0.1 },
+    melon: { r: 0.68, density: 0.005, restitution: 0.1 },
+    triple: { r: 0.5, density: 0.012, restitution: 0.25 },
+    mini: { r: 0.42, density: 0.014, restitution: 0.25 },
+    bowling: { r: 0.9, density: 0.02, restitution: 0.15 },
+  };
   const BALLOON_COLORS = ['#ff3b3b', '#ff6fb5', '#9b59f6', '#1e7bff', '#2ecc40', '#ff8c1a'];
   const G = 0.278; // Matter's gravity per step (px / step²) at gravity 1
 
@@ -37,7 +52,7 @@
   let zi = 2, zoom = 1, camX = 0, camY = 0;
   let camMode = 'sling', camFree = 0, idle = 0;
   let pan = null;
-  const FUSE = 3;           // seconds a bomb waits after it lands
+  const FUSE = 2;           // seconds a bomb waits after it lands
 
   const rnd = (a, b) => a + Math.random() * (b - a);
   const blocks = () => Composite.allBodies(engine.world).filter((b) => b.plugin.mat);
@@ -62,8 +77,9 @@
     const fork = groundY - S * 3.4;
     return { x, base: groundY, fork, ax: x, ay: fork - S * 0.2 };
   };
-  const maxPull = () => S * 4.2;
-  const power = () => Math.sqrt(W * 0.95 * G) / maxPull();
+  const maxPull = () => S * 5;
+  // a full pull at 45° flies about 1.7 screens: lots of room to aim short or long
+  const power = () => Math.sqrt(W * 1.7 * G) / maxPull();
 
   /* ---------- Random building ---------- */
   function block(x, y, w, h, mat, opts = {}) {
@@ -86,44 +102,125 @@
     const left = Math.max(W * 0.4, sling().x + S * 7), right = W - S * 1.2;
     const floorH = S * 2.5;
     const maxFloors = Kid.clamp(Math.floor((groundY - S * 4) / floorH), 1, 5);
+    const anyMat = () => Kid.pick(['wood', 'wood', 'stone', 'glass']);
+    const add = (b) => list.push(b);
+    const ball = (x, y) => {
+      const b = Bodies.circle(x, y, S * 0.48, { density: 0.0012, friction: 0.5, restitution: 0.3 });
+      b.plugin.mat = 'wood';
+      b.plugin.ball = Kid.pick(['#ff3b3b', '#1e7bff', '#ffd60a', '#2ecc40']);
+      return b;
+    };
+    const roof = (cx, y, w, tall) => {
+      const rw = w, rh = S * (tall ? 2.2 : 1.3);
+      const b = Bodies.fromVertices(cx, y, [[{ x: 0, y: -rh }, { x: rw / 2, y: 0 }, { x: -rw / 2, y: 0 }]], { density: MATS.roof.density, friction: 0.9 });
+      Body.setPosition(b, { x: cx, y: y - rh / 3 - 1 });
+      b.plugin.mat = 'roof';
+      return b;
+    };
+    // one room: two (or three) pillars and a plank on top; returns the new floor height
+    const room = (x, y, w, mat, middle) => {
+      const pm = Math.random() < 0.25 ? anyMat() : mat;
+      add(block(x + S * 0.3, y - S, S * 0.6, S * 2, pm));
+      add(block(x + w - S * 0.3, y - S, S * 0.6, S * 2, pm));
+      if (middle) add(block(x + w / 2, y - S, S * 0.6, S * 2, pm));
+      const inside = Math.random();
+      const roomW = middle ? w / 2 : w;
+      if (roomW >= S * 2.5) {
+        if (inside < 0.3) add(block(x + roomW / 2, y - S * 0.45, S * 0.9, S * 0.9, 'glass'));
+        else if (inside < 0.5) add(ball(x + roomW / 2, y - S * 0.5));
+      }
+      add(block(x + w / 2, y - S * 2.25, w + S * 0.5, S * 0.5, Math.random() < 0.2 ? 'stone' : mat));
+      return y - floorH;
+    };
+    // something on top of a building
+    const topper = (x, y, w) => {
+      const t = Math.random();
+      if (t < 0.35) add(roof(x + w / 2, y, w + S * 0.4, false));
+      else if (t < 0.45 && w <= S * 3) add(roof(x + w / 2, y, w + S * 0.2, true));
+      else if (t < 0.65) {
+        // castle battlements
+        const n = Math.max(2, Math.round(w / S / 1.3));
+        for (let i = 0; i < n; i++) add(block(x + S * 0.1 + (w - S * 0.2) * (i + 0.5) / n, y - S * 0.35, S * 0.6, S * 0.7, 'stone'));
+      } else if (t < 0.85) {
+        add(block(x + w / 2, y - S * 0.5, S, S, Kid.pick(['wood', 'glass', 'stone'])));
+        if (Math.random() < 0.5) add(block(x + w / 2, y - S * 1.5, S, S, Kid.pick(['wood', 'glass'])));
+      } else add(ball(x + w / 2, y - S * 0.5));
+    };
+
+    const STYLES = {
+      // classic house: floors of rooms, upper floors sometimes get narrower
+      house(x, room_w) {
+        const mat = anyMat();
+        let w = room_w, cx = x, y = groundY;
+        const floors = Kid.rand(1, Kid.clamp(Math.round(w / S), 1, maxFloors));
+        for (let f = 0; f < floors; f++) {
+          y = room(cx, y, w, mat, false);
+          if (f < floors - 1 && Math.random() < 0.35 && w - S >= S * 2) { cx += S * 0.5; w -= S; }
+        }
+        topper(cx, y, w);
+      },
+      // wide hall with a middle pillar
+      hall(x, w) {
+        const mat = anyMat();
+        let y = groundY;
+        const floors = Kid.rand(1, Math.min(3, maxFloors));
+        for (let f = 0; f < floors; f++) y = room(x, y, w, mat, true);
+        topper(x, y, w);
+      },
+      // stepped pyramid of cubes
+      pyramid(x, w) {
+        const n = Math.floor(w / S);
+        const mat = anyMat();
+        for (let row = 0; row < n; row++) {
+          for (let i = 0; i < n - row; i++) {
+            const m = Math.random() < 0.2 ? anyMat() : mat;
+            add(block(x + (row + 1) * S / 2 + i * S + (w - n * S) / 2, groundY - S / 2 - row * S, S * 0.98, S * 0.98, m));
+          }
+        }
+        if (Math.random() < 0.6) add(ball(x + w / 2, groundY - n * S - S * 0.5));
+      },
+      // a tall thin tower of cubes and slabs
+      column(x, w) {
+        const n = Kid.rand(2, Math.min(5, maxFloors + 2));
+        let y = groundY;
+        for (let i = 0; i < n; i++) {
+          const big = i % 2 === 0;
+          const h = big ? S * 1.2 : S * 0.5;
+          add(block(x + w / 2, y - h / 2, big ? S * 1.2 : S * 1.8, h, big ? Kid.pick(['stone', 'wood', 'glass']) : 'wood'));
+          y -= h;
+        }
+        topper(x + w / 2 - S * 0.9, y, S * 1.8);
+      },
+      // two towers with a bridge between them
+      bridge(x, w) {
+        const mat = anyMat();
+        const tw = S * 2;
+        const yl = room(x, groundY, tw, mat, false);
+        room(x + w - tw, groundY, tw, mat, false);
+        add(block(x + w / 2, yl - S * 0.25, w - S * 0.2, S * 0.5, Math.random() < 0.5 ? 'wood' : 'stone'));
+        if (Math.random() < 0.5) add(block(x + w / 2, yl - S, S, S, Kid.pick(['glass', 'wood'])));
+        else topper(x + w / 2 - S, yl - S * 0.5, S * 2);
+      },
+    };
+    const WIDTH = {
+      house: () => S * Kid.rand(2, 4),
+      hall: () => S * rnd(4.5, 6),
+      pyramid: () => S * Kid.rand(3, 5),
+      column: () => S * 2,
+      bridge: () => S * rnd(5, 6.5),
+    };
+
     let x = left + rnd(0, S);
     while (x < right - S * 2.2) {
-      const w = Math.min(S * Kid.rand(2, 4), right - x);
-      if (w < S * 2) break;
-      const floors = Kid.rand(1, Kid.clamp(Math.round(w / S), 1, maxFloors)); // keep towers sturdy
-      const mat = Kid.pick(['wood', 'wood', 'stone', 'glass']);
-      let y = groundY;
-      for (let f = 0; f < floors; f++) {
-        const pm = Math.random() < 0.25 ? Kid.pick(['wood', 'stone', 'glass']) : mat;
-        list.push(block(x + S * 0.3, y - S, S * 0.6, S * 2, pm));
-        list.push(block(x + w - S * 0.3, y - S, S * 0.6, S * 2, pm));
-        // something inside the room
-        const inside = Math.random();
-        if (inside < 0.3 && w >= S * 2.5) list.push(block(x + w / 2, y - S * 0.45, S * 0.9, S * 0.9, 'glass'));
-        else if (inside < 0.5 && w >= S * 2.5) {
-          const ball = Bodies.circle(x + w / 2, y - S * 0.5, S * 0.48, { density: 0.0012, friction: 0.5, restitution: 0.3 });
-          ball.plugin.mat = 'wood';
-          ball.plugin.ball = Kid.pick(['#ff3b3b', '#1e7bff', '#ffd60a', '#2ecc40']);
-          list.push(ball);
-        }
-        list.push(block(x + w / 2, y - S * 2.25, w + S * 0.5, S * 0.5, Math.random() < 0.2 ? 'stone' : mat));
-        y -= floorH;
+      const style = Kid.pick(['house', 'house', 'hall', 'pyramid', 'column', 'bridge']);
+      let w = WIDTH[style]();
+      if (x + w > right) {
+        w = right - x;
+        if (w < S * 2) break;
+        if (style !== 'house' && style !== 'pyramid') { STYLES.house(x, Math.min(w, S * 4)); break; }
       }
-      // something on top
-      const top = Math.random();
-      if (top < 0.45) {
-        const rw = w + S * 0.4, rh = S * 1.3;
-        const roof = Bodies.fromVertices(x + w / 2, y + S * 0.0 - rh / 3, [[{ x: 0, y: -rh }, { x: rw / 2, y: 0 }, { x: -rw / 2, y: 0 }]], {
-          density: MATS.roof.density, friction: 0.9,
-        });
-        Body.setPosition(roof, { x: x + w / 2, y: y - rh / 3 - 1 });
-        roof.plugin.mat = 'roof';
-        list.push(roof);
-      } else if (top < 0.75) {
-        list.push(block(x + w / 2, y - S * 0.5, S, S, Kid.pick(['wood', 'glass', 'stone'])));
-        if (Math.random() < 0.5) list.push(block(x + w / 2, y - S * 1.5, S, S, Kid.pick(['wood', 'glass'])));
-      }
-      x += w + S * rnd(0.5, 1.4);
+      STYLES[style](x, w);
+      x += w + S * rnd(0.6, 1.4);
     }
     Composite.add(engine.world, list);
     calm = 2;
@@ -180,25 +277,55 @@
 
   /* ---------- Projectiles ---------- */
   function launch(from, vel) {
-    let body;
-    const r = S * (ammo === 'rock' ? 0.6 : 0.55);
-    const opt = { frictionAir: 0.002, restitution: 0.25, friction: 0.6 };
-    if (ammo === 'rock') body = Bodies.circle(from.x, from.y, r, Object.assign(opt, { density: 0.012 }));
-    if (ammo === 'bomb') body = Bodies.circle(from.x, from.y, r, Object.assign(opt, { density: 0.006 }));
-    if (ammo === 'balloon') body = Bodies.circle(from.x, from.y, r, Object.assign(opt, { density: 0.002, restitution: 0.5 }));
-    body.plugin.ammo = ammo;
-    body.plugin.color = Kid.pick(BALLOON_COLORS);
-    Composite.add(engine.world, body);
-    Body.setVelocity(body, vel);
-    flying.push({ body, kind: ammo, t: 0, state: 'fly', r, fuse: null });
+    shoot(ammo, from, vel);
     camMode = 'follow';
-    // only keep a few old rocks around
-    const rocks = flying.filter((f) => f.kind === 'rock');
-    if (rocks.length > 5) removeShot(rocks[0]);
     loaded = false;
     reloadIn = 0.8;
     Kid.tone(500, 0.18, 'sawtooth', 0.08, 0, 160);
     Kid.noise(0.15, 0.25, 900);
+  }
+
+  function shoot(kind, from, vel) {
+    const k = SHOT[kind];
+    const r = S * k.r;
+    const body = Bodies.circle(from.x, from.y, r, {
+      frictionAir: kind === 'balloon' ? 0.004 : 0.001, friction: k.friction || 0.6, restitution: k.restitution, density: k.density,
+    });
+    body.plugin.color = Kid.pick(BALLOON_COLORS);
+    Composite.add(engine.world, body);
+    Body.setVelocity(body, vel);
+    Body.setAngularVelocity(body, rnd(-0.1, 0.1));
+    const f = { body, kind, t: 0, state: 'fly', r, fuse: null };
+    flying.push(f);
+    // only keep a few old shots lying around
+    const old = flying.filter((x) => ['rock', 'bouncy', 'mini', 'bowling', 'triple'].includes(x.kind));
+    if (old.length > 8) removeShot(old[0]);
+    return f;
+  }
+
+  // Triple: split into three small rocks
+  function split(f) {
+    if (f.state !== 'fly') return;
+    const p = f.body.position, v = f.body.velocity;
+    removeShot(f);
+    [-0.2, 0, 0.2].forEach((a) => {
+      const c = Math.cos(a), sn = Math.sin(a);
+      shoot('mini', { x: p.x, y: p.y }, { x: v.x * c - v.y * sn, y: v.x * sn + v.y * c });
+    });
+    burst(p.x, p.y, 14, ['#ffd60a', '#fff3a0', '#ffffff'], 200, 'confetti', [3, 6], [0.3, 0.6]);
+    Kid.tone(1200, 0.15, 'triangle', 0.1, 0, 1800);
+  }
+
+  // Melon: splat into juice and seeds
+  function splat(f) {
+    const p = f.body.position;
+    removeShot(f);
+    explode(p.x, p.y, S * 2.8, S * 0.35, true);
+    burst(p.x, p.y, 30, ['#ff4d6d', '#ff758f', '#e5383b'], 300, 'chip', [4, 9], [0.6, 1.2]);
+    burst(p.x, p.y, 10, ['#2ecc40', '#1b8a2b'], 260, 'chip', [6, 12], [0.6, 1.2]);
+    burst(p.x, p.y, 10, ['#222'], 220, 'chip', [2, 4], [0.6, 1.2]);
+    Kid.noise(0.25, 0.6, 700);
+    Kid.tone(180, 0.2, 'sine', 0.15, 0, 80);
   }
 
   function removeShot(f) {
@@ -240,13 +367,13 @@
       const b = f.body;
       if (b.position.y > H + 300 || b.position.x < -W * 0.5 - 300 || b.position.x > W * 1.5 + 300) { removeShot(f); return; }
       if (f.kind === 'bomb') {
-        if (f.fuse == null && f.t > 6) { f.fuse = FUSE; f.tick = FUSE; }   // never hit anything: start anyway
+        if (f.fuse == null && f.t > 6) f.fuse = FUSE;   // never hit anything: start anyway
         if (f.fuse != null) {
           f.fuse -= dt;
-          if (f.fuse < f.tick - 1 && f.fuse > 0) { f.tick -= 1; Kid.tone(900 + (FUSE - f.tick) * 200, 0.08, 'square', 0.08); }
           if (f.fuse <= 0) { detonate(f); return; }
         }
       }
+      if (f.kind === 'triple' && f.t > 0.45) { split(f); return; }
       if (f.kind === 'balloon') {
         if (f.state === 'fly' && f.t > 3) startInflate(f);
         if (f.state === 'grow') {
@@ -270,9 +397,12 @@
       [[a, b], [b, a]].forEach(([p, o]) => {
         const f = flying.find((x) => x.body === p);
         if (!f) return;
-        if (f.kind === 'bomb' && f.fuse == null && f.t > 0.05) { f.fuse = FUSE; f.tick = FUSE; Kid.tone(900, 0.08, 'square', 0.08); }
+        if (f.kind === 'bomb' && f.fuse == null && f.t > 0.05) { f.fuse = FUSE; Kid.tone(900, 0.08, 'square', 0.08); }
         if (f.kind === 'balloon' && f.state === 'fly' && f.t > 0.1) startInflate(f);
-        if (f.kind === 'rock' && v > 3) { Kid.sfx.thud(); }
+        if (f.kind === 'triple' && f.t > 0.05) setTimeout(() => flying.includes(f) && split(f), 0);
+        if (f.kind === 'melon' && f.t > 0.05 && v > 2) setTimeout(() => flying.includes(f) && splat(f), 0);
+        if (f.kind === 'bouncy' && v > 2) Kid.tone(rnd(500, 700), 0.1, 'sine', 0.12, 0, 900);
+        if ((f.kind === 'rock' || f.kind === 'bowling') && v > 3) { Kid.sfx.thud(); }
       });
       if (calm > 0) return;
       // blocks break when hit hard enough
@@ -356,13 +486,47 @@
     if (back) { ctx.moveTo(rx, py); ctx.lineTo(p.x, p.y); }
     else { ctx.moveTo(lx, py); ctx.lineTo(p.x, p.y); }
     ctx.stroke();
-    if (!back) drawAmmo(ammo, p.x, p.y, S * (ammo === 'rock' ? 0.6 : 0.55), 0, BALLOON_COLORS[0], performance.now() / 1000);
+    if (!back) drawAmmo(ammo, p.x, p.y, S * SHOT[ammo].r, 0, BALLOON_COLORS[0], performance.now() / 1000);
   }
 
   function drawAmmo(kind, x, y, r, angle, color, t) {
     ctx.save();
     ctx.translate(x, y);
-    if (kind === 'rock') {
+    if (kind === 'bouncy') {
+      ctx.rotate(angle);
+      ctx.fillStyle = '#ff8c1a';
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#5a2a00'; ctx.lineWidth = Math.max(1.5, r * 0.08);
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.moveTo(-r, 0); ctx.lineTo(r, 0); ctx.moveTo(0, -r); ctx.lineTo(0, r);
+      ctx.moveTo(-r * 0.7, -r * 0.7); ctx.quadraticCurveTo(-r * 0.2, 0, -r * 0.7, r * 0.7);
+      ctx.moveTo(r * 0.7, -r * 0.7); ctx.quadraticCurveTo(r * 0.2, 0, r * 0.7, r * 0.7);
+      ctx.stroke();
+    } else if (kind === 'melon') {
+      ctx.rotate(angle);
+      ctx.fillStyle = '#2e9e3e';
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 1.08, r, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#1b6b27'; ctx.lineWidth = r * 0.14;
+      for (const k of [-0.55, 0, 0.55]) { ctx.beginPath(); ctx.ellipse(0, 0, r * 1.05 * Math.abs(Math.cos(k * 1.4)) + 0.5, r * 0.98, 0, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(255,255,255,.3)';
+      ctx.beginPath(); ctx.ellipse(-r * 0.4, -r * 0.45, r * 0.25, r * 0.15, -0.5, 0, Math.PI * 2); ctx.fill();
+    } else if (kind === 'bowling') {
+      ctx.rotate(angle);
+      const g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+      g.addColorStop(0, '#6c63ff'); g.addColorStop(1, '#2a1f7a');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#16113f';
+      [[0.15, -0.45], [0.45, -0.25], [0.35, 0.1]].forEach(([a, b]) => { ctx.beginPath(); ctx.arc(r * a, r * b, r * 0.12, 0, Math.PI * 2); ctx.fill(); });
+    } else if (kind === 'triple' || kind === 'mini') {
+      ctx.rotate(angle);
+      ctx.fillStyle = kind === 'triple' ? '#ffcf33' : '#f5b800';
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2, rr = i % 2 ? r * 0.55 : r * 1.05; i ? ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#a86f00'; ctx.lineWidth = 2; ctx.stroke();
+      if (kind === 'triple') { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2); ctx.fill(); }
+    } else if (kind === 'rock') {
       ctx.rotate(angle);
       ctx.fillStyle = '#8d8f99';
       ctx.beginPath();
@@ -450,7 +614,7 @@
     const v = { x: (s.ax - aim.x) * power(), y: (s.ay - aim.y) * power() };
     let x = aim.x, y = aim.y, vx = v.x, vy = v.y;
     ctx.fillStyle = 'rgba(255,255,255,.9)';
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 40; i++) {
       for (let k = 0; k < 3; k++) { vy += G; x += vx; y += vy; }
       if (y > groundY) break;
       ctx.beginPath(); ctx.arc(x, y, Math.max(2, S * 0.14 - i * 0.12), 0, Math.PI * 2); ctx.fill();
@@ -518,16 +682,14 @@
     flying.forEach((f) => {
       drawAmmo(f.kind, f.body.position.x, f.body.position.y, f.r, f.body.angle, f.body.plugin.color, t * (f.fuse != null ? 2.5 : 1));
       if (f.kind === 'bomb' && f.fuse != null) {
-        // big countdown bubble: 3, 2, 1
-        const x = f.body.position.x, y = f.body.position.y - f.r * 2.6;
-        const pulse = 1 + 0.15 * Math.max(0, (f.fuse % 1) - 0.7) / 0.3;
-        ctx.fillStyle = f.fuse < 1 ? '#ff3b3b' : '#fff';
-        ctx.beginPath(); ctx.arc(x, y, S * 0.6 * pulse, 0, Math.PI * 2); ctx.fill();
-        ctx.lineWidth = 3; ctx.strokeStyle = '#2d2a32'; ctx.stroke();
-        ctx.fillStyle = f.fuse < 1 ? '#fff' : '#2d2a32';
-        ctx.font = `800 ${S * 0.8 * pulse}px system-ui, sans-serif`;
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(String(Math.ceil(f.fuse)), x, y + 1);
+        // the bomb glows red faster and faster until it goes boom
+        const blink = Math.sin((FUSE - f.fuse) * (8 + (FUSE - f.fuse) * 14));
+        if (blink > 0) {
+          ctx.globalAlpha = 0.5;
+          ctx.fillStyle = '#ff3b3b';
+          ctx.beginPath(); ctx.arc(f.body.position.x, f.body.position.y, f.r * 1.05, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 1;
+        }
       }
     });
     drawSling(false);
@@ -581,8 +743,12 @@
       return;
     }
     // Tap while a balloon flies: it starts to blow up
-    const active = flying.filter((f) => f.kind === 'balloon' && f.state === 'fly');
-    if (active.length) { startInflate(active[active.length - 1]); return; }
+    const active = flying.filter((f) => (f.kind === 'balloon' || f.kind === 'triple') && f.state === 'fly');
+    if (active.length) {
+      const f = active[active.length - 1];
+      if (f.kind === 'triple') split(f); else startInflate(f);
+      return;
+    }
     // Otherwise drag to look around (when zoomed in)
     if (pan === null) {
       cv.setPointerCapture(e.pointerId);
