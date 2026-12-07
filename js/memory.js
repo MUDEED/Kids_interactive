@@ -15,7 +15,7 @@
     { pairs: 3, cols: 3, rows: 2, emoji: '🐣', label: 'Easy', bg: '#2ecc40' },
     { pairs: 4, cols: 4, rows: 2, emoji: '🐥', label: 'Medium', bg: '#ff9f1c' },
     { pairs: 6, cols: 4, rows: 3, emoji: '🦁', label: 'Hard', bg: '#f15bb5' },
-    { pairs: 32, cols: 8, rows: 8, emoji: '🤯', label: 'Super hard', bg: '#5b5fd6' },
+    { pairs: 18, cols: 6, rows: 6, emoji: '🤯', label: 'Super hard', bg: '#5b5fd6' },
   ];
 
   const main = document.getElementById('main');
@@ -42,7 +42,7 @@
     if (!grid || !level) return;
     // Try every grid shape that fits the cards and keep the one with the biggest cards
     const n = level.pairs * 2;
-    const gap = n > 24 ? 6 : 12;
+    const gap = n > 24 ? 8 : 12;
     const fit = (c) => {
       const r = Math.ceil(n / c);
       return Math.floor(Math.min(
