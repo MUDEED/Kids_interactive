@@ -13,6 +13,8 @@
     stone: { color: '#a3a8b0', edge: '#5b6068', density: 0.0045, strength: 12 },
     glass: { color: '#a8e6ff', edge: '#4aa3d6', density: 0.0009, strength: 3.8 },
     roof: { color: '#e8503a', edge: '#922a1c', density: 0.0016, strength: 8 },
+    ice: { color: '#dff6ff', edge: '#7cc4e4', density: 0.0012, strength: 5, friction: 0.35 },
+    metal: { color: '#7d8a99', edge: '#3a4350', density: 0.007, strength: 20 },
   };
   const AMMO = [
     { id: 'rock', e: '🪨', name: 'Rock' },
@@ -85,11 +87,13 @@
   /* ---------- Random building ---------- */
   function block(x, y, w, h, mat, opts = {}) {
     const b = Bodies.rectangle(x, y, w, h, Object.assign({
-      density: MATS[mat].density, friction: 0.9, frictionStatic: 1.2, restitution: 0.05,
+      density: MATS[mat].density, friction: MATS[mat].friction || 0.9, frictionStatic: MATS[mat].friction ? 0.6 : 1.2, restitution: 0.05,
       chamfer: { radius: Math.min(3, h * 0.15) },
     }, opts));
     b.plugin.mat = mat;
     b.plugin.seed = Math.random() * 100;
+    b.plugin.w = w;
+    b.plugin.h = h;
     return b;
   }
 
@@ -102,8 +106,10 @@
 
     const left = Math.max(W * 0.4, sling().x + S * 7), right = W - S * 1.2;
     const floorH = S * 2.5;
-    const maxFloors = Kid.clamp(Math.floor((groundY - S * 4) / floorH), 1, 5);
-    const anyMat = () => Kid.pick(['wood', 'wood', 'stone', 'glass']);
+    // as tall as the screen allows (tall phone screens are narrow, so keep those towers lower)
+    const maxFloors = Math.min(Kid.clamp(Math.floor((groundY - S * 2.5) / floorH), 1, 8), W > H ? 8 : 4);
+    const extra = W > H ? 1 : 0;
+    const anyMat = () => Kid.pick(['wood', 'wood', 'stone', 'glass', 'ice', 'metal']);
     const add = (b) => list.push(b);
     const ball = (x, y) => {
       const b = Bodies.circle(x, y, S * 0.48, { density: 0.0012, friction: 0.5, restitution: 0.3 });
@@ -153,7 +159,7 @@
       house(x, room_w) {
         const mat = anyMat();
         let w = room_w, cx = x, y = groundY;
-        const floors = Kid.rand(1, Kid.clamp(Math.round(w / S), 1, maxFloors));
+        const floors = Kid.rand(2, Kid.clamp(Math.round(w / S) + extra, 2, maxFloors));
         for (let f = 0; f < floors; f++) {
           y = room(cx, y, w, mat, false);
           if (f < floors - 1 && Math.random() < 0.35 && w - S >= S * 2) { cx += S * 0.5; w -= S; }
@@ -182,15 +188,23 @@
       },
       // a tall thin tower of cubes and slabs
       column(x, w) {
-        const n = Kid.rand(2, Math.min(5, maxFloors + 2));
+        const n = Kid.rand(3, Math.max(3, Math.min(9, maxFloors * 2 - 1)));
         let y = groundY;
         for (let i = 0; i < n; i++) {
           const big = i % 2 === 0;
           const h = big ? S * 1.2 : S * 0.5;
-          add(block(x + w / 2, y - h / 2, big ? S * 1.2 : S * 1.8, h, big ? Kid.pick(['stone', 'wood', 'glass']) : 'wood'));
+          add(block(x + w / 2, y - h / 2, big ? S * 1.2 : S * 1.8, h, big ? Kid.pick(['stone', 'wood', 'glass', 'ice', 'metal']) : Kid.pick(['wood', 'metal'])));
           y -= h;
         }
         topper(x + w / 2 - S * 0.9, y, S * 1.8);
+      },
+      // skyscraper: heavy metal or stone floors at the bottom, light glass or ice ones higher up
+      tower(x, w) {
+        const floors = Kid.rand(Math.min(4, maxFloors), maxFloors);
+        const low = Kid.pick(['metal', 'stone']), high = Kid.pick(['glass', 'ice', 'wood']);
+        let y = groundY;
+        for (let f = 0; f < floors; f++) y = room(x, y, w, f < floors / 2 ? low : high, w >= S * 4);
+        topper(x, y, w);
       },
       // two towers with a bridge between them
       bridge(x, w) {
@@ -208,12 +222,13 @@
       hall: () => S * rnd(4.5, 6),
       pyramid: () => S * Kid.rand(3, 5),
       column: () => S * 2,
+      tower: () => S * rnd(3.5, 4.5),
       bridge: () => S * rnd(5, 6.5),
     };
 
     let x = left + rnd(0, S);
     while (x < right - S * 2.2) {
-      const style = Kid.pick(['house', 'house', 'hall', 'pyramid', 'column', 'bridge']);
+      const style = Kid.pick(['house', 'house', 'tower', 'hall', 'pyramid', 'column', 'bridge']);
       let w = WIDTH[style]();
       if (x + w > right) {
         w = right - x;
@@ -255,6 +270,8 @@
     lastCrack = now;
     if (b.plugin.mat === 'glass') { Kid.tone(rnd(1800, 2600), 0.12, 'triangle', 0.1); Kid.noise(0.15, 0.3, 6000); }
     else if (b.plugin.mat === 'stone') Kid.noise(0.2, 0.45, 500);
+    else if (b.plugin.mat === 'ice') { Kid.tone(rnd(1200, 1600), 0.1, 'sine', 0.1, 0, 700); Kid.noise(0.12, 0.3, 4000); }
+    else if (b.plugin.mat === 'metal') { Kid.tone(rnd(300, 420), 0.5, 'triangle', 0.12); Kid.tone(rnd(700, 900), 0.35, 'sine', 0.06); }
     else { Kid.noise(0.12, 0.4, 1400); Kid.tone(260, 0.08, 'square', 0.05); }
   }
 
@@ -265,7 +282,7 @@
       if (d > R) return;
       const k = 1 - d / R;
       if (breaks && b.plugin.mat) {
-        const limit = b.plugin.mat === 'stone' ? 0.25 : b.plugin.mat === 'glass' ? 0.65 : 0.45;
+        const limit = { stone: 0.25, metal: 0.12, glass: 0.65, ice: 0.55 }[b.plugin.mat] || 0.45;
         if (k > 1 - limit) { breakBlock(b); return; }
       }
       const dir = Vector.normalise(Vector.sub(b.position, { x, y: y + S * 0.5 }));
@@ -582,7 +599,7 @@
     const v = b.vertices;
     const path = () => { ctx.beginPath(); ctx.moveTo(v[0].x, v[0].y); for (let i = 1; i < v.length; i++) ctx.lineTo(v[i].x, v[i].y); ctx.closePath(); };
     path();
-    ctx.fillStyle = b.plugin.mat === 'glass' ? 'rgba(168,230,255,.75)' : m.color;
+    ctx.fillStyle = b.plugin.mat === 'glass' ? 'rgba(168,230,255,.75)' : b.plugin.mat === 'ice' ? 'rgba(223,246,255,.92)' : m.color;
     ctx.fill();
     ctx.save();
     path();
@@ -598,6 +615,23 @@
     } else if (b.plugin.mat === 'glass') {
       ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = S * 0.12;
       ctx.beginPath(); ctx.moveTo(-S, S * 0.6); ctx.lineTo(S * 0.2, -S * 0.8); ctx.stroke();
+    } else if (b.plugin.mat === 'ice') {
+      // frosty cracks and a shine
+      ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = S * 0.09;
+      ctx.beginPath(); ctx.moveTo(-S * 0.8, -S * 0.1); ctx.lineTo(-S * 0.2, -S * 0.6); ctx.stroke();
+      ctx.strokeStyle = 'rgba(90,170,210,.45)'; ctx.lineWidth = 1.2;
+      const sd = b.plugin.seed;
+      ctx.beginPath(); ctx.moveTo((sd % 10) - 5, -S); ctx.lineTo((sd % 6) - 2, 0); ctx.lineTo((sd % 14) - 4, S); ctx.moveTo((sd % 6) - 2, 0); ctx.lineTo(S * 0.5, S * 0.2); ctx.stroke();
+    } else if (b.plugin.mat === 'metal') {
+      // steel sheen and rivets in the corners
+      const w = b.plugin.w, h = b.plugin.h;
+      const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+      g.addColorStop(0, 'rgba(255,255,255,.35)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.2)');
+      ctx.fillStyle = g;
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+      ctx.fillStyle = '#4b5563';
+      const ri = Math.min(w, h) * 0.12, ox = w / 2 - ri * 2, oy = h / 2 - ri * 2;
+      [[-ox, -oy], [ox, -oy], [-ox, oy], [ox, oy]].forEach(([a, c]) => { ctx.beginPath(); ctx.arc(a, c, ri, 0, Math.PI * 2); ctx.fill(); });
     } else if (b.plugin.mat === 'roof') {
       ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1.5;
       for (let i = -4; i <= 4; i++) { ctx.beginPath(); ctx.moveTo(-S * 3, i * S * 0.28); ctx.lineTo(S * 3, i * S * 0.28); ctx.stroke(); }
