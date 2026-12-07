@@ -1,5 +1,5 @@
 /* Offline support: try the network first, fall back to the saved copy. */
-const CACHE = 'kids-play-v16';
+const CACHE = 'kids-play-v17';
 const FILES = [
   './', 'index.html', 'draw.html', 'color.html', 'quiz.html', 'tower.html', 'memory.html',
   'balloons.html', 'music.html', 'shapes.html', 'css/style.css', 'js/common.js', 'js/draw.js',
@@ -24,7 +24,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(req)
+    // 'no-cache' asks the server whether a file changed, so a page never mixes old and new files
+    fetch(req, { cache: 'no-cache' })
       .then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(req, copy));

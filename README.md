@@ -72,4 +72,4 @@ js/vendor/matter.min.js   Matter.js physics (MIT) for Launch
 sw.js, manifest.webmanifest, icons/   Offline + install support
 ```
 
-When you change files, bump `CACHE` in `sw.js` (e.g. `kids-play-v2`) so installed copies update.
+When you change files, bump `CACHE` in `sw.js` (e.g. `kids-play-v2`) and the `?v=` number on the CSS/JS links in the HTML pages so phones load the new files.
