@@ -807,3 +807,8 @@ body.shower { background: #ffd1e8; }
   .seg { gap: 6px; }
 }
 .round-btn:disabled { opacity: 0.35; box-shadow: none; }
+
+/* Shower: water on/off button, and a gentle pulse to show what to press */
+.round-btn.tap-open { background: #8fdcff; }
+.round-btn.pulse { animation: pulse-btn 1s ease-in-out infinite; }
+@keyframes pulse-btn { 50% { transform: scale(1.15); box-shadow: 0 0 0 6px rgba(255, 214, 10, 0.7); } }

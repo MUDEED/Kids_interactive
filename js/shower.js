@@ -1,4 +1,6 @@
 /* Shower: dig through the dirt so the water reaches the princess's shower.
+   The tap holds a limited amount of water and can be turned on and off. Yucky green
+   water hides in the dirt and spoils clean water it touches. Fill the princess's tub to win.
    The water is a small grid (each square is empty, dirt, rock or water), not separate
    particles, so it stays smooth on phones however much water there is. */
 (function () {
@@ -9,7 +11,9 @@
   const ctx = cv.getContext('2d');
   const EMOJI = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 
-  const EMPTY = 0, DIRT = 1, ROCK = 2, WATER = 3, DRAIN = 4;
+  const EMPTY = 0, DIRT = 1, ROCK = 2, WATER = 3, DRAIN = 4, GOO = 5;
+  const tapBtn = document.getElementById('tap');
+  const resetBtn = document.getElementById('reset');
 
   let W = 0, H = 0, dpr = 1;
   let cols = 0, rows = 0, cell = 6;   // grid size, size of one square in CSS pixels
@@ -18,9 +22,11 @@
   let side = false;                    // bathroom on the right (wide screens)
   let grid, stamp, shade;              // cell types, "moved this step" marks, dirt/rock texture
   let tick = 1;
-  let water = 0, cap = 0;
+  let supply = 0, supplyMax = 0, got = 0, goal = 1;  // water left in the tap, water that reached the tub
+  let tapOpen = false, everOpened = false;
   let src = 0, drainCells = [];
-  let showerOn = false, showerAt = 0, dug = false;
+  let won = false, failed = false, dug = false;
+  let lastFlow = -1e9, lastType = WATER, lastYuck = -1e9, emptyAt = 0;
   let pipe = [], head = { x: 0, y: 0 };
 
   const img = document.createElement('canvas');
@@ -39,6 +45,9 @@
   const WATER_C = [rgba(40, 150, 255), rgba(30, 136, 240), rgba(52, 160, 255)];
   const WATER_TOP = rgba(150, 215, 255);
   const DRAIN_C = rgba(40, 40, 48);
+  const GOO_C = [rgba(126, 196, 40), rgba(108, 178, 30), rgba(140, 208, 56)];
+  const GOO_TOP = rgba(196, 240, 110);
+  const isLiquid = (g) => g === WATER || g === GOO;
 
   /* ---------- Level ---------- */
   function newLevel() {
@@ -61,8 +70,11 @@
     img.width = cols; img.height = rows;
     pixels = ictx.createImageData(cols, rows);
     buf32 = new Uint32Array(pixels.data.buffer);
-    cap = Math.min(3000, Math.round(cols * rows * 0.35));
-    water = 0; showerOn = false; dug = false;
+    supplyMax = supply = Kid.clamp(Math.round(cols * rows * 0.1), 300, 800);
+    goal = Math.round(supply * 0.4);
+    got = 0; won = false; failed = false; dug = false;
+    tapOpen = false; everOpened = false; lastFlow = -1e9;
+    syncTap(); resetBtn.classList.remove('pulse');
 
     for (let tries = 0; tries < 30; tries++) { carve(); if (reachable()) break; }
 
@@ -136,6 +148,10 @@
     for (let c = 0; c < Kid.rand(2, 4); c++) {
       blob(Kid.rand(4, cols - 5), Kid.rand(10, rows - 6), rnd(2, 5), rnd(1.5, 3), EMPTY);
     }
+    // Pockets of yucky green water hidden in the dirt
+    for (let g = 0; g < Kid.rand(2, 3); g++) {
+      blob(Kid.rand(5, cols - 6), Kid.rand(12, Math.max(12, rows - 12)), rnd(2.5, 4.5), rnd(1.5, 2.5), GOO, pocket);
+    }
     // Room around the source and in front of the drain
     blob(src, 3, 4.5, 3.2, EMPTY);
     if (side) blob(cols - 3, dy, 3, 3, EMPTY); else blob(dx, rows - 3, 4, 2.5, EMPTY);
@@ -167,29 +183,51 @@
   }
 
   /* ---------- Water ---------- */
-  function drained() {
-    water--;
-    if (!showerOn) {
-      showerOn = true; showerAt = performance.now();
-      Kid.sfx.win();
-      setTimeout(() => Kid.say('Yay! Shower time!'), 400);
+  function drained(type) {
+    const now = performance.now();
+    lastFlow = now; lastType = type;
+    if (type === GOO) {
+      if (now - lastYuck > 2500) { lastYuck = now; Kid.sfx.oops(); Kid.say('Yucky!'); }
+      return;
+    }
+    got++;
+    if (!won && got >= goal) {
+      won = true; failed = false;
+      resetBtn.classList.remove('pulse');
+      Kid.sfx.win(); Kid.confetti(120);
+      setTimeout(() => Kid.say('Hooray! The princess is all clean!'), 400);
     }
   }
+
+  function syncTap() {
+    tapBtn.classList.toggle('tap-open', tapOpen);
+    tapBtn.classList.toggle('pulse', !everOpened);
+  }
+  function toggleTap() {
+    if (!supply) { Kid.sfx.oops(); return; }
+    tapOpen = !tapOpen; everOpened = true;
+    syncTap();
+    if (tapOpen) Kid.tone(500, 0.2, 'sine', 0.15, 0, 900); else Kid.tone(700, 0.15, 'sine', 0.15, 0, 300);
+  }
+  tapBtn.addEventListener('click', toggleTap);
 
   // Move water at i to j (j is empty or the drain). Returns true if it moved.
   function flowTo(i, j) {
     const t = grid[j];
-    if (t === EMPTY) { grid[j] = WATER; grid[i] = EMPTY; stamp[j] = tick; return true; }
-    if (t === DRAIN) { grid[i] = EMPTY; drained(); return true; }
+    if (t === EMPTY) { grid[j] = grid[i]; grid[i] = EMPTY; stamp[j] = tick; return true; }
+    if (t === DRAIN) { const g = grid[i]; grid[i] = EMPTY; drained(g); return true; }
     return false;
   }
 
   function step() {
     tick++;
-    // Pour new water from the tap while there's room
-    for (let k = -1; k <= 1; k++) {
-      const i = idx(src + k, 1);
-      if (water < cap && grid[i] === EMPTY) { grid[i] = WATER; water++; stamp[i] = tick; }
+    // Pour from the tap while it's open, has water left and isn't blocked
+    if (tapOpen && supply > 0 && (tick & 1)) {
+      const i = idx(src, 1);
+      if (grid[i] === EMPTY) {
+        grid[i] = WATER; supply--; stamp[i] = tick;
+        if (!supply) { tapOpen = false; emptyAt = performance.now(); syncTap(); }
+      }
     }
     const flip = tick & 1;
     for (let y = rows - 2; y >= 1; y--) {
@@ -197,7 +235,12 @@
       for (let n = 1; n < cols - 1; n++) {
         const x = flip ? n : cols - 1 - n;
         const i = row + x;
-        if (grid[i] !== WATER || stamp[i] === tick) continue;
+        const g = grid[i];
+        if ((g !== WATER && g !== GOO) || stamp[i] === tick) continue;
+        // Clean water that touches yucky water turns yucky too
+        if (g === WATER && (grid[i - 1] === GOO || grid[i + 1] === GOO || grid[i - cols] === GOO || grid[i + cols] === GOO) && Math.random() < 0.3) {
+          grid[i] = GOO;
+        }
         // Fall
         if (flowTo(i, i + cols)) continue;
         // Slide down a slope
@@ -209,13 +252,13 @@
           let j = i, k = 0;
           while (k < 4) {
             const t = grid[j + dir];
-            if (t === DRAIN) { grid[i] = EMPTY; drained(); moved = true; break; }
+            if (t === DRAIN) { const g2 = grid[i]; grid[i] = EMPTY; drained(g2); moved = true; break; }
             if (t !== EMPTY) break;
             j += dir; k++;
             if (grid[j + cols] === EMPTY) break; // found a way down: stop there
           }
           if (moved) break;
-          if (k) { grid[j] = WATER; grid[i] = EMPTY; stamp[j] = tick; moved = true; break; }
+          if (k) { grid[j] = grid[i]; grid[i] = EMPTY; stamp[j] = tick; moved = true; break; }
         }
       }
     }
@@ -249,8 +292,10 @@
   const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   cv.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    const p = pos(e), tp = tapPos();
+    if (Math.hypot(p.x - tp.x, p.y - tp.y) < Math.max(30, cell * 4.5)) { toggleTap(); return; }
     cv.setPointerCapture(e.pointerId);
-    last = pos(e); dig(last.x, last.y);
+    last = p; dig(last.x, last.y);
   });
   cv.addEventListener('pointermove', (e) => {
     if (!last) return;
@@ -275,6 +320,7 @@
             (y > 0 && grid[i - cols] !== DIRT && grid[i - cols] !== ROCK) || (y < rows - 1 && grid[i + cols] !== DIRT && grid[i + cols] !== ROCK);
           c = open ? DIRT_EDGE : DIRT_C[shade[i]];
         } else if (g === ROCK) c = ROCK_C[shade[i]];
+        else if (g === GOO) c = (y > 0 && !isLiquid(grid[i - cols]) && grid[i - cols] !== ROCK && grid[i - cols] !== DIRT) ? GOO_TOP : GOO_C[(x + y + wave) % 3];
         else c = DRAIN_C;
         buf32[i] = c;
       }
@@ -287,14 +333,39 @@
     ctx.drawImage(img, ox, oy, cols * cell, rows * cell);
   }
 
-  function drawTap(t) {
+  function tapPos() {
     const ox = (FW - cols * cell) / 2, oy = (FH - rows * cell) / 2;
-    const x = ox + (src + 0.5) * cell, y = oy + cell;
+    return { x: ox + (src + 0.5) * cell, y: oy + cell * 3 };
+  }
+
+  function drawTap(t) {
+    const oy = (FH - rows * cell) / 2;
+    const { x, y } = tapPos();
+    const top = oy + cell;
     ctx.fillStyle = '#9aa3ad';
     ctx.strokeStyle = '#5c636b'; ctx.lineWidth = 3;
-    roundRect(x - cell * 2.2, 0, cell * 4.4, y + cell * 0.6, 6); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ffd60a';
-    ctx.beginPath(); ctx.arc(x, y * 0.45, Math.max(5, cell * 0.9), 0, Math.PI * 2); ctx.fill();
+    roundRect(x - cell * 1.6, 0, cell * 3.2, top + cell * 0.6, 6); ctx.fill(); ctx.stroke();
+    // Valve wheel: green when on, red when off. Pulses until first opened.
+    const r = Math.max(13, cell * 2.2);
+    if (!everOpened) {
+      ctx.strokeStyle = `rgba(255,214,10,${0.5 + 0.5 * Math.sin(t / 180)})`; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(x, y, r + 6 + Math.sin(t / 180) * 3, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.fillStyle = tapOpen ? '#2ecc40' : '#ff3b3b'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.save(); ctx.translate(x, y); ctx.rotate(tapOpen ? t / 300 : 0);
+    ctx.lineWidth = 3; ctx.beginPath();
+    for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; ctx.moveTo(Math.cos(a) * r * 0.7, Math.sin(a) * r * 0.7); ctx.lineTo(-Math.cos(a) * r * 0.7, -Math.sin(a) * r * 0.7); }
+    ctx.stroke(); ctx.restore();
+    // How much water is left in the tank
+    const gw = Math.max(14, cell * 2), gh = Math.max(50, cell * 9);
+    const gx = x + r + 10, gy = 6;
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.strokeStyle = '#5c636b'; ctx.lineWidth = 2;
+    roundRect(gx, gy, gw, gh, 5); ctx.fill(); ctx.stroke();
+    const f = supply / supplyMax;
+    if (f > 0) { ctx.fillStyle = '#2a96ff'; roundRect(gx + 2, gy + 2 + (gh - 4) * (1 - f), gw - 4, (gh - 4) * f, 3); ctx.fill(); }
+    ctx.font = `${gw * 0.9}px ${EMOJI}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('💧', gx + gw / 2, gy + gh + gw * 0.6);
   }
 
   function drawPipe(t) {
@@ -303,11 +374,12 @@
     ctx.beginPath(); pipe.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
     ctx.strokeStyle = '#5c636b'; ctx.lineWidth = w + 6; ctx.stroke();
     ctx.strokeStyle = '#9aa3ad'; ctx.lineWidth = w; ctx.stroke();
-    ctx.strokeStyle = showerOn ? '#2a96ff' : '#3a3f46'; ctx.lineWidth = w * 0.5; ctx.stroke();
-    if (showerOn) {
+    const flowing = t - lastFlow < 600, yuck = lastType === GOO;
+    ctx.strokeStyle = flowing ? (yuck ? '#7ec428' : '#2a96ff') : '#3a3f46'; ctx.lineWidth = w * 0.5; ctx.stroke();
+    if (flowing) {
       ctx.setLineDash([w * 0.5, w * 0.9]);
       ctx.lineDashOffset = -t / 25;
-      ctx.strokeStyle = '#9fdcff'; ctx.lineWidth = w * 0.25; ctx.stroke();
+      ctx.strokeStyle = yuck ? '#c4f06e' : '#9fdcff'; ctx.lineWidth = w * 0.25; ctx.stroke();
       ctx.setLineDash([]);
     }
   }
@@ -348,15 +420,16 @@
     const ps = Math.min(w * 0.42, h * (side ? 0.42 : 0.32));
     const tubW = Math.min(w * 0.86, ps * 2.3), tubH = ps * 0.62;
     const tubX = head.x - tubW / 2, tubY = floorY - tubH;
-    const bob = showerOn ? Math.sin(t / 260) * ps * 0.04 : 0;
+    const flowing = t - lastFlow < 600, yuck = flowing && lastType === GOO;
+    const bob = (flowing || won) ? Math.sin(t / 260) * ps * 0.04 : 0;
     ctx.font = `${ps}px ${EMOJI}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('👸', head.x, tubY - ps * 0.4 + bob);
 
     // Shower spray: worked out from the clock, so nothing piles up in memory
-    if (showerOn) {
+    if (flowing) {
       const top = head.y + hw * 0.4, len = tubY - top + tubH * 0.3;
-      ctx.strokeStyle = 'rgba(80,170,255,0.85)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+      ctx.strokeStyle = yuck ? 'rgba(126,196,40,0.9)' : 'rgba(80,170,255,0.85)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
       ctx.beginPath();
       for (let k = 0; k < 28; k++) {
         const p = ((t / 700) + k * 0.6180339) % 1;
@@ -369,14 +442,37 @@
 
     // Tub (in front of the princess)
     ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#b9c2cc'; ctx.lineWidth = 3;
-    roundRect(tubX, tubY, tubW, tubH, tubH * 0.4); ctx.fill(); ctx.stroke();
+    roundRect(tubX, tubY, tubW, tubH, tubH * 0.4); ctx.fill();
+    // The tub fills up as clean water arrives
+    const fill = Math.min(1, got / goal);
+    if (fill > 0) {
+      ctx.save(); roundRect(tubX, tubY, tubW, tubH, tubH * 0.4); ctx.clip();
+      const wy = tubY + tubH * (1 - fill * 0.92);
+      ctx.fillStyle = '#6cc4ff'; ctx.fillRect(tubX, wy, tubW, tubY + tubH - wy);
+      ctx.fillStyle = '#b5e3ff'; ctx.fillRect(tubX, wy, tubW, 4);
+      ctx.restore();
+    }
+    roundRect(tubX, tubY, tubW, tubH, tubH * 0.4); ctx.stroke();
     ctx.fillStyle = '#b9c2cc';
     ctx.fillRect(tubX + tubW * 0.15, floorY - 2, 6, h * 0.05); ctx.fillRect(tubX + tubW * 0.85 - 6, floorY - 2, 6, h * 0.05);
     ctx.font = `${ps * 0.36}px ${EMOJI}`;
     ctx.fillText('🦆', tubX + tubW * 0.85, tubY - ps * 0.1);
 
     // Bubbles and a happy note, or a hopeful little cloud while waiting
-    if (showerOn) {
+    if (yuck) {
+      ctx.font = `${ps * 0.34}px ${EMOJI}`;
+      ctx.fillText('🤢', head.x - ps * 0.7, tubY - ps * 0.6);
+    } else if (won) {
+      for (let k = 0; k < 5; k++) {
+        const a = t / 700 + k * Math.PI * 2 / 5;
+        ctx.font = `${ps * 0.22}px ${EMOJI}`;
+        ctx.fillText('✨', head.x + Math.cos(a) * ps * 0.75, tubY - ps * 0.45 + Math.sin(a) * ps * 0.45);
+      }
+    }
+    if (failed && !won) {
+      ctx.font = `${ps * 0.3}px ${EMOJI}`;
+      ctx.fillText('😢', head.x - ps * 0.7, tubY - ps * 0.6 + Math.sin(t / 400) * 4);
+    } else if (flowing && !yuck) {
       for (let k = 0; k < 9; k++) {
         const p = ((t / 2400) + k / 9) % 1;
         const bx = tubX + tubW * (0.1 + ((k * 0.37) % 0.8)) + Math.sin(t / 400 + k) * 6;
@@ -388,17 +484,18 @@
       ctx.globalAlpha = 1;
       ctx.font = `${ps * 0.32}px ${EMOJI}`;
       ctx.fillText(Math.floor(t / 600) % 2 ? '🎶' : '🫧', head.x + ps * 0.62, tubY - ps * 0.7);
-    } else {
+    } else if (!won && !yuck) {
       ctx.font = `${ps * 0.3}px ${EMOJI}`;
       ctx.fillText('💧?', head.x - ps * 0.7, tubY - ps * 0.6 + Math.sin(t / 400) * 4);
     }
   }
 
   function drawHint(t) {
-    if (dug) return;
+    if (dug && everOpened) return;
     const ox = (FW - cols * cell) / 2, oy = (FH - rows * cell) / 2;
-    const x = ox + (src + 0.5) * cell + Math.sin(t / 500) * cell * 6;
-    const y = oy + rows * cell * 0.3 + Math.abs(Math.sin(t / 250)) * 10;
+    let x, y;
+    if (!everOpened) { const tp = tapPos(); x = tp.x + cell * 3; y = tp.y + cell * 5 + Math.abs(Math.sin(t / 250)) * 10; }
+    else { x = ox + (src + 0.5) * cell + Math.sin(t / 500) * cell * 6; y = oy + rows * cell * 0.3 + Math.abs(Math.sin(t / 250)) * 10; }
     ctx.font = `${Math.max(36, cell * 7)}px ${EMOJI}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('👆', x, y);
@@ -412,6 +509,11 @@
     acc = Math.min(acc + (now - prev), STEP * 3);
     prev = now;
     while (acc >= STEP) { step(); step(); acc -= STEP; }
+    // Out of water and nothing reaching the tub for a while: let the princess say so
+    if (!supply && !won && !failed && now - emptyAt > 5000 && now - lastFlow > 5000) {
+      failed = true; resetBtn.classList.add('pulse');
+      Kid.sfx.oops(); Kid.say('Oh no, the water ran out! Try again!');
+    }
     paintGrid(now);
     drawTap(now);
     drawBathroom(now);
@@ -425,6 +527,7 @@
 
   newLevel();
   requestAnimationFrame(frame);
-  window.__shower = { get water() { return water; }, get on() { return showerOn; }, get cells() { return cols * rows; },
-    open() { for (let i = 0; i < grid.length; i++) if (grid[i] === DIRT) grid[i] = EMPTY; } };
+  window.__shower = { get supply() { return supply; }, get got() { return got; }, get goal() { return goal; }, get won() { return won; },
+    get failed() { return failed; }, get cells() { return cols * rows; }, toggleTap,
+    open() { for (let i = 0; i < grid.length; i++) if (grid[i] === DIRT || grid[i] === GOO) grid[i] = EMPTY; } };
 })();
