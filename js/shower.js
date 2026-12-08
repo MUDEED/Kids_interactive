@@ -17,6 +17,8 @@
 
   let W = 0, H = 0, dpr = 1;
   let cols = 0, rows = 0, cell = 6;   // grid size, size of one square in CSS pixels
+  let ui = 6;                          // the coarse square size, used to size the tap, pipe and hints
+  const R = 2;                         // each level square is split into R x R water squares
   let FW = 0, FH = 0;                 // the dirt field (top or left part)
   let B = null;                        // the bathroom (bottom or right part)
   let side = false;                    // bathroom on the right (wide screens)
@@ -61,22 +63,18 @@
     if (side) { FW = Math.round(W * 0.68); FH = H; B = { x: FW, y: 0, w: W - FW, h: H }; }
     else { FW = W; FH = Math.round(H * 0.62); B = { x: 0, y: FH, w: W, h: H - FH }; }
 
-    cell = Kid.clamp(Math.round(Math.min(FW, FH) / 62), 4, 9);
+    // Build the level on a coarse grid, then split every square for smoother water
+    ui = cell = Kid.clamp(Math.round(Math.min(FW, FH) / 62), 4, 9);
     cols = Math.floor(FW / cell); rows = Math.floor(FH / cell);
     grid = new Uint8Array(cols * rows);
-    stamp = new Uint32Array(cols * rows);
-    shade = new Uint8Array(cols * rows);
-    for (let i = 0; i < shade.length; i++) shade[i] = (Math.random() * 4) | 0;
-    img.width = cols; img.height = rows;
-    pixels = ictx.createImageData(cols, rows);
-    buf32 = new Uint32Array(pixels.data.buffer);
-    supplyMax = supply = Kid.clamp(Math.round(cols * rows * 0.1), 300, 800);
+    supplyMax = supply = Kid.clamp(Math.round(cols * rows * 0.15), 450, 1200) * R * R;
     goal = Math.round(supply * 0.4);
     got = 0; won = false; failed = false; dug = false;
     tapOpen = false; everOpened = false; lastFlow = -1e9;
     syncTap(); resetBtn.classList.remove('pulse');
 
     for (let tries = 0; tries < 30; tries++) { carve(); if (reachable()) break; }
+    refine();
 
     // Pipe from the drain to the shower head, drawn in CSS pixels
     const d = drainPoint();
@@ -88,6 +86,23 @@
       const ly = B.y + B.h * 0.08;
       pipe = [d, { x: d.x, y: ly }, { x: head.x, y: ly }, head];
     }
+  }
+
+  function refine() {
+    const fc = cols * R, fr = rows * R, fine = new Uint8Array(fc * fr);
+    for (let y = 0; y < fr; y++) {
+      for (let x = 0; x < fc; x++) fine[y * fc + x] = grid[((y / R) | 0) * cols + ((x / R) | 0)];
+    }
+    drainCells = [];
+    for (let i = 0; i < fine.length; i++) if (fine[i] === DRAIN) drainCells.push(i);
+    grid = fine; cols = fc; rows = fr; cell = ui / R;
+    src = src * R + (R >> 1);
+    stamp = new Uint32Array(cols * rows);
+    shade = new Uint8Array(cols * rows);
+    for (let i = 0; i < shade.length; i++) shade[i] = (Math.random() * 4) | 0;
+    img.width = cols; img.height = rows;
+    pixels = ictx.createImageData(cols, rows);
+    buf32 = new Uint32Array(pixels.data.buffer);
   }
 
   function blob(cx, cy, rx, ry, type, keep) {
@@ -176,8 +191,9 @@
   }
 
   function drainPoint() {
-    const a = drainCells[2];
-    const x = a % cols, y = (a / cols) | 0;
+    let x = 0, y = 0;
+    for (const i of drainCells) { x += i % cols; y += (i / cols) | 0; }
+    x /= drainCells.length; y /= drainCells.length;
     const ox = (FW - cols * cell) / 2, oy = (FH - rows * cell) / 2;
     return side ? { x: FW, y: oy + (y + 0.5) * cell } : { x: ox + (x + 0.5) * cell, y: FH };
   }
@@ -221,14 +237,6 @@
 
   function step() {
     tick++;
-    // Pour from the tap while it's open, has water left and isn't blocked
-    if (tapOpen && supply > 0 && (tick & 1)) {
-      const i = idx(src, 1);
-      if (grid[i] === EMPTY) {
-        grid[i] = WATER; supply--; stamp[i] = tick;
-        if (!supply) { tapOpen = false; emptyAt = performance.now(); syncTap(); }
-      }
-    }
     const flip = tick & 1;
     for (let y = rows - 2; y >= 1; y--) {
       const row = y * cols;
@@ -262,6 +270,14 @@
         }
       }
     }
+    // Pour from the tap (after moving, so the stream stays unbroken) while it's open, has water left and isn't blocked
+    for (let k = 1 - R; k <= 0 && tapOpen; k++) {
+      const p = idx(src + k, R);
+      if (grid[p] === EMPTY) {
+        grid[p] = WATER; supply--;
+        if (!supply) { tapOpen = false; emptyAt = performance.now(); syncTap(); }
+      }
+    }
   }
 
   /* ---------- Digging ---------- */
@@ -293,7 +309,7 @@
   cv.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     const p = pos(e), tp = tapPos();
-    if (Math.hypot(p.x - tp.x, p.y - tp.y) < Math.max(30, cell * 4.5)) { toggleTap(); return; }
+    if (Math.hypot(p.x - tp.x, p.y - tp.y) < Math.max(30, ui * 4.5)) { toggleTap(); return; }
     cv.setPointerCapture(e.pointerId);
     last = p; dig(last.x, last.y);
   });
@@ -335,18 +351,18 @@
 
   function tapPos() {
     const ox = (FW - cols * cell) / 2, oy = (FH - rows * cell) / 2;
-    return { x: ox + (src + 0.5) * cell, y: oy + cell * 3 };
+    return { x: ox + (src + 0.5) * cell, y: oy + ui * 3 };
   }
 
   function drawTap(t) {
     const oy = (FH - rows * cell) / 2;
     const { x, y } = tapPos();
-    const top = oy + cell;
+    const top = oy + ui;
     ctx.fillStyle = '#9aa3ad';
     ctx.strokeStyle = '#5c636b'; ctx.lineWidth = 3;
-    roundRect(x - cell * 1.6, 0, cell * 3.2, top + cell * 0.6, 6); ctx.fill(); ctx.stroke();
+    roundRect(x - ui * 1.6, 0, ui * 3.2, top + ui * 0.6, 6); ctx.fill(); ctx.stroke();
     // Valve wheel: green when on, red when off. Pulses until first opened.
-    const r = Math.max(13, cell * 2.2);
+    const r = Math.max(13, ui * 2.2);
     if (!everOpened) {
       ctx.strokeStyle = `rgba(255,214,10,${0.5 + 0.5 * Math.sin(t / 180)})`; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.arc(x, y, r + 6 + Math.sin(t / 180) * 3, 0, Math.PI * 2); ctx.stroke();
@@ -358,7 +374,7 @@
     for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; ctx.moveTo(Math.cos(a) * r * 0.7, Math.sin(a) * r * 0.7); ctx.lineTo(-Math.cos(a) * r * 0.7, -Math.sin(a) * r * 0.7); }
     ctx.stroke(); ctx.restore();
     // How much water is left in the tank
-    const gw = Math.max(14, cell * 2), gh = Math.max(50, cell * 9);
+    const gw = Math.max(14, ui * 2), gh = Math.max(50, ui * 9);
     const gx = x + r + 10, gy = 6;
     ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.strokeStyle = '#5c636b'; ctx.lineWidth = 2;
     roundRect(gx, gy, gw, gh, 5); ctx.fill(); ctx.stroke();
@@ -369,7 +385,7 @@
   }
 
   function drawPipe(t) {
-    const w = Math.max(10, cell * 2.2);
+    const w = Math.max(10, ui * 2.2);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     ctx.beginPath(); pipe.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
     ctx.strokeStyle = '#5c636b'; ctx.lineWidth = w + 6; ctx.stroke();
@@ -494,9 +510,9 @@
     if (dug && everOpened) return;
     const ox = (FW - cols * cell) / 2, oy = (FH - rows * cell) / 2;
     let x, y;
-    if (!everOpened) { const tp = tapPos(); x = tp.x + cell * 3; y = tp.y + cell * 5 + Math.abs(Math.sin(t / 250)) * 10; }
-    else { x = ox + (src + 0.5) * cell + Math.sin(t / 500) * cell * 6; y = oy + rows * cell * 0.3 + Math.abs(Math.sin(t / 250)) * 10; }
-    ctx.font = `${Math.max(36, cell * 7)}px ${EMOJI}`;
+    if (!everOpened) { const tp = tapPos(); x = tp.x + ui * 3; y = tp.y + ui * 5 + Math.abs(Math.sin(t / 250)) * 10; }
+    else { x = ox + (src + 0.5) * cell + Math.sin(t / 500) * ui * 6; y = oy + rows * cell * 0.3 + Math.abs(Math.sin(t / 250)) * 10; }
+    ctx.font = `${Math.max(36, ui * 7)}px ${EMOJI}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('👆', x, y);
   }
@@ -508,7 +524,7 @@
     // Never try to catch up more than a few steps, so a slow phone slows down instead of freezing
     acc = Math.min(acc + (now - prev), STEP * 3);
     prev = now;
-    while (acc >= STEP) { step(); step(); acc -= STEP; }
+    while (acc >= STEP) { for (let k = 0; k < 2 * R; k++) step(); acc -= STEP; }
     // Out of water and nothing reaching the tub for a while: let the princess say so
     if (!supply && !won && !failed && now - emptyAt > 5000 && now - lastFlow > 5000) {
       failed = true; resetBtn.classList.add('pulse');
