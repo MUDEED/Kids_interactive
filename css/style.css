@@ -795,6 +795,8 @@ body.launch { background: #d4f1ff; }
 }
 .launch-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .t-launch { background: #ff6b3d; }
+body.shower { background: #ffd1e8; }
+.t-shower { background: #ff5fa8; }
 
 /* Phones: wrap trays into two rows so every piece stays big */
 @media (max-width: 560px) {
