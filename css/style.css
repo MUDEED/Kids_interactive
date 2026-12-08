@@ -725,16 +725,17 @@ body.app {
 .quiz-main, .mem-main { padding: 0 0 8px; }
 .home-wrap { padding: max(var(--edge), env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-right)) 32px max(var(--edge), env(safe-area-inset-left)); }
 
-/* Home menu: 6 x 2 on wide screens, 3 per row when the screen is tall */
+/* Home menu: 7 x 2 on wide screens, 3 per row when the screen is tall */
 .menu {
-  --cols: 6;
+  --cols: 7;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--gap);
-  max-width: max(560px, calc((100dvh - 190px) / 2 * 6 + 5 * var(--gap)));
+  max-width: max(560px, calc((100dvh - 190px) / 2 * 7 + 6 * var(--gap)));
 }
-.menu .tile { flex: 0 0 calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols)); }
+.menu .tile { flex: 0 0 calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols)); min-width: 0; }
+@media (orientation: landscape) { .menu .tile { font-size: clamp(15px, min(2.4vw, 3.4vh), 28px); } }
 @media (orientation: portrait) { .menu { --cols: 3; max-width: 900px; } }
 .tile .emoji { font-size: clamp(44px, 8vw, 90px); }
 
@@ -812,3 +813,105 @@ body.shower { background: #ffd1e8; }
 .round-btn.tap-open { background: #8fdcff; }
 .round-btn.pulse { animation: pulse-btn 1s ease-in-out infinite; }
 @keyframes pulse-btn { 50% { transform: scale(1.15); box-shadow: 0 0 0 6px rgba(255, 214, 10, 0.7); } }
+
+/* ========== Find It ========== */
+body.find { background: #e3f4ff; }
+.t-find { background: #00a6a6; }
+.find-scene { user-select: none; -webkit-user-select: none; cursor: pointer; }
+.fi {
+  position: absolute;
+  line-height: 1;
+  transform: translate(-50%, -50%) rotate(var(--r));
+  pointer-events: none;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
+.fi.wiggle { animation: fi-wiggle 0.45s; }
+@keyframes fi-wiggle {
+  30% { transform: translate(-50%, -50%) rotate(calc(var(--r) - 18deg)) scale(1.1); }
+  70% { transform: translate(-50%, -50%) rotate(calc(var(--r) + 18deg)) scale(1.1); }
+}
+.fi.hint { animation: fi-hint 0.5s 4; }
+@keyframes fi-hint { 50% { transform: translate(-50%, -50%) rotate(var(--r)) scale(1.35); } }
+.fi.found {
+  z-index: 999 !important;
+  animation: fi-found 0.6s forwards;
+  filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 10px #ffd60a);
+}
+@keyframes fi-found {
+  50% { transform: translate(-50%, -50%) rotate(0) scale(1.8); }
+  100% { transform: translate(-50%, -50%) rotate(0) scale(1.3); }
+}
+.find-btn { position: relative; }
+.find-btn.done .e { opacity: 0.45; }
+.find-btn.done::after {
+  content: '✅';
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  font-size: clamp(22px, 3.5vw, 32px);
+  animation: popin 0.4s;
+}
+
+/* ========== Pet ========== */
+body.pet { background: #fff1d6; }
+.t-pet { background: #c07a3a; }
+.pet-wrap {
+  background: linear-gradient(#ffe9c7 0 72%, #e9bd8a 72% 100%);
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background 0.6s;
+}
+.pet-wrap #pet { position: absolute; inset: 4% 0 0; width: 100%; height: 96%; }
+.pet-wrap.night { background: linear-gradient(#2b2d6e 0 72%, #4a3a5e 72% 100%); }
+.pet-wrap.night #pet { filter: brightness(0.75); }
+#pet .head { transform-box: fill-box; transform-origin: 50% 90%; animation: breathe 3s ease-in-out infinite; }
+#pet .body { transform-box: fill-box; transform-origin: 50% 100%; animation: breathe 3s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scale(1.015, 0.985); } }
+#pet .head.jump { animation: pet-jump 0.6s ease-out; }
+@keyframes pet-jump {
+  30% { transform: translateY(-30px) rotate(-4deg); }
+  60% { transform: translateY(0) scale(1.05, 0.95); }
+  80% { transform: translateY(-8px) rotate(3deg); }
+}
+#pet .tail { transform-box: fill-box; transform-origin: 0% 100%; animation: wag 1.2s ease-in-out infinite; }
+.pet-wrap.happy #pet .tail { animation-duration: 0.3s; }
+@keyframes wag { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(10deg); } }
+#pet .cheeks { opacity: 0.35; transition: opacity 0.3s; }
+.pet-wrap.happy #pet .cheeks { opacity: 0.9; }
+#pet #eyesOpen { transform-box: fill-box; transform-origin: 50% 50%; transition: transform 0.06s; }
+#pet #eyesOpen.blink { transform: scaleY(0.1); }
+#pet #nose { transform-box: fill-box; transform-origin: 50% 50%; }
+#pet #nose.boop { animation: boop 0.35s; }
+@keyframes boop { 40% { transform: scale(0.6, 0.5); } 70% { transform: scale(1.3); } }
+.pet-fx {
+  position: absolute;
+  pointer-events: none;
+  font-size: 36px;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+}
+.pet-fx.float-up { animation: float-up 1.4s ease-out forwards; }
+@keyframes float-up {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+  20% { opacity: 1; transform: translate(-50%, -80%) scale(1.1); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), -320%) scale(0.9); }
+}
+.pet-fx.crumb { animation: crumb 0.7s ease-in forwards; }
+@keyframes crumb { to { opacity: 0; transform: translate(calc(-50% + var(--dx)), 120%) scale(0.5); } }
+.pet-food, .pet-ball { font-size: clamp(44px, 9vmin, 80px); }
+.pet-fx.bubble {
+  pointer-events: auto;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, #fff 0 12%, rgba(255, 255, 255, 0.35) 13% 55%, rgba(143, 208, 255, 0.5) 100%);
+  border: 2px solid rgba(143, 208, 255, 0.9);
+  cursor: pointer;
+  animation: bubble-up linear forwards;
+}
+@keyframes bubble-up {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+  10% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0.8; transform: translate(calc(-50% + var(--dx)), -700%); }
+}
+.pet-fx.bubble.popped { animation: bubble-pop 0.2s forwards; }
+@keyframes bubble-pop { to { opacity: 0; transform: translate(-50%, -50%) scale(1.6); } }
