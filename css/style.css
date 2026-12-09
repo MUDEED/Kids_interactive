@@ -915,3 +915,9 @@ body.pet { background: #fff1d6; }
 }
 .pet-fx.bubble.popped { animation: bubble-pop 0.2s forwards; }
 @keyframes bubble-pop { to { opacity: 0; transform: translate(-50%, -50%) scale(1.6); } }
+/* Short screens (phone on its side): small Find It buttons so the picture gets the room */
+@media (max-height: 500px) {
+  #targets .tool-btn { flex: 0 1 64px; aspect-ratio: auto; padding: 4px 0; border-radius: 16px; }
+  #targets .tool-btn .e { font-size: 34px; }
+  #targets .tool-btn .t { display: none; }
+}

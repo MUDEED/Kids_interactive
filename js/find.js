@@ -56,12 +56,18 @@
     const g = Kid.clamp(Math.min(W, H) / 6, 46, 104);
     const cols = Math.max(3, Math.round(W / g)), rows = Math.max(3, Math.round(H / g));
     const cw = W / cols, ch = H / rows;
-    const slots = [];
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) slots.push([c, r]);
-    Kid.shuffle(slots);
-    // Targets stay away from the very edge so they're never cut off
-    const inner = slots.filter(([c, r]) => c > 0 && r > 0 && c < cols - 1 && r < rows - 1);
-    const tSlots = (inner.length >= nT ? inner : slots).slice(0, nT);
+    const grid = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) grid.push([c, r]);
+    const slots = Kid.shuffle(grid);
+    // Targets spread out away from each other (and are pulled inside the edges below)
+    const pool = slots;
+    const tSlots = [];
+    for (let gap = Math.max(2, Math.round(Math.min(cols, rows) / 2)); gap >= 0 && tSlots.length < nT; gap--) {
+      for (const sl of pool) {
+        if (tSlots.length >= nT) break;
+        if (!tSlots.includes(sl) && tSlots.every(([c, r]) => Math.max(Math.abs(c - sl[0]), Math.abs(r - sl[1])) > gap)) tSlots.push(sl);
+      }
+    }
 
     const all = [];
     const place = ([c, r], size, jit) => ({ x: (c + 0.5) * cw + (Math.random() - 0.5) * cw * jit, y: (r + 0.5) * ch + (Math.random() - 0.5) * ch * jit, size });
@@ -76,6 +82,8 @@
     }
     targets = pickT.map((p, i) => {
       const t = { ...place(tSlots[i], g * 0.9, 0.4), p, z: Kid.rand(25, 45), target: true };
+      const m = t.size * 0.6;  // keep the whole thing on screen
+      t.x = Kid.clamp(t.x, m, W - m); t.y = Kid.clamp(t.y, m, H - m);
       all.push(t);
       return t;
     });
